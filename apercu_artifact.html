@@ -1,0 +1,672 @@
+<title>GestiVisio mobile</title>
+<meta name="claude:search" content="Application mobile de consultation du patrimoine et des comptes GestiVisio : patrimoine net, soldes, opérations, budget, échéances, portefeuilles, emprunts. Lit un fichier exporté depuis le logiciel, chiffré par un code, et reste sur le téléphone. Mode démonstration avec un dossier fictif.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0A1428">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GestiVisio">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@600;700&display=swap">
+<style>
+/* Charte GestiVisio (identique au logiciel, thème « GestiVisio ») : bandeau bleu nuit, filets et boutons or, papier ivoire, titres Playfair Display, texte Lato. */
+:root{
+  --bg:#FBF7EE; --surface:#FFFFFF; --surface2:#F3EBDA; --fg:#13203A; --muted:#5E6A82; --line:#E3D6B8;
+  --accent:#13203A; --or:#B88A2E; --gold:#D8AE55; --band:#0A1428; --band-fg:#F3D98E; --band-mute:#A9B4CC; --on-accent:#FBF7EE;
+  --pos:#1E7A55; --neg:#B4441A; --warn:#B88A2E;
+  --font:Lato,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --titre:"Playfair Display",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A1428; --surface:#101E3A; --surface2:#18294B; --fg:#F3EBDA; --muted:#A9B4CC; --line:rgba(255,255,255,.12);
+  --accent:#D8AE55; --or:#D8AE55; --gold:#D8AE55; --on-accent:#0A1428; --pos:#5BCB98; --neg:#F08A5D; --warn:#D8AE55; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A1428; --surface:#101E3A; --surface2:#18294B; --fg:#F3EBDA; --muted:#A9B4CC; --line:rgba(255,255,255,.12);
+  --accent:#D8AE55; --or:#D8AE55; --gold:#D8AE55; --on-accent:#0A1428; --pos:#5BCB98; --neg:#F08A5D; --warn:#D8AE55; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--font);-webkit-text-size-adjust:100%;
+  display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
+#scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:0 28px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--muted)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;min-width:0}
+
+/* en-tête */
+header{display:flex;align-items:center;gap:12px;padding:12px 0 13px;position:sticky;top:0;background:var(--band);margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%);border-bottom:2px solid var(--gold);z-index:5;color:var(--band-fg)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--band);z-index:10}
+header .logo{width:34px;height:34px;border-radius:8px;flex:none}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-family:var(--titre);font-size:1.12rem;font-weight:700;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--band-fg)}
+header small{color:var(--band-mute);font-size:.78rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .ico{background:rgba(255,255,255,.07);border-color:rgba(243,217,142,.4);color:var(--band-fg)}
+.ico{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:40px;height:40px;display:grid;place-items:center;font-size:1.1rem}
+.menu{position:absolute;right:12px;top:58px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:230px;box-shadow:0 10px 30px rgba(10,20,40,.18)}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:11px 12px;border-radius:8px}
+.menu button:hover{background:var(--surface2)}
+
+/* sections */
+h2{font-family:var(--titre);font-size:1.02rem;font-weight:700;color:var(--fg);margin:26px 0 10px;padding:3px 10px;background:linear-gradient(90deg,rgba(216,174,85,.42),rgba(216,174,85,0));border-bottom:1px solid var(--gold);border-radius:2px 2px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+.row{display:flex;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
+.row:last-child{border-bottom:0}
+.row .l{flex:1;min-width:0}
+.row .l b{font-weight:550;display:block;overflow:hidden;text-overflow:ellipsis}
+.row .l small{color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .r{text-align:right}
+button.row{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}
+.badge{display:inline-block;font-size:.68rem;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.badge.P{border-color:var(--or);color:var(--or)} .badge.R{background:var(--pos);border-color:var(--pos);color:var(--surface)}
+
+/* patrimoine net */
+.hero{padding:22px 0 6px}
+.hero .lab{font-size:.74rem;text-transform:uppercase;letter-spacing:.12em;color:var(--or);font-weight:700}
+.hero .big{font-size:clamp(2.1rem,10vw,3rem);font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:4px 0}
+.hero .var{font-size:.92rem}
+.rule{height:3px;width:44px;background:var(--gold);border-radius:2px;margin:14px 0 0}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--muted);font:11px var(--font)}
+svg .ax{stroke:var(--line);stroke-width:1}
+svg .ln{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+svg .ar{fill:var(--accent);opacity:.1}
+svg .dt{fill:var(--bg);stroke:var(--gold);stroke-width:2.5}
+svg .bp{fill:var(--pos)} svg .bn{fill:var(--neg)}
+svg text.v{fill:var(--fg);font-weight:600}
+.legend{display:flex;gap:16px;font-size:.8rem;color:var(--muted);margin:6px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+
+/* barres de catégories / emprunts */
+.bar{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bar.neg>i{background:var(--neg)}
+.seg{display:flex;gap:4px;background:var(--surface2);border-radius:10px;padding:4px;margin:14px 0 0}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:7px;color:var(--muted);font-size:.88rem}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:700;box-shadow:0 1px 3px rgba(10,20,40,.12);border-bottom:2px solid var(--gold)}
+input.q{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);margin:12px 0 4px}
+.btn{display:inline-block;background:var(--gold);color:#0A1428;border:1px solid var(--or);border-radius:10px;padding:13px 18px;font-weight:700}
+.btn:active{background:#F3D98E}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--or);font-weight:600}
+.back{background:none;border:0;color:var(--muted);padding:8px 0;font-size:.9rem}
+.more{margin:14px auto;display:block}
+.vide{color:var(--muted);padding:18px 0;text-align:center}
+
+/* écran d'accueil / code */
+.accueil{padding:44px 0 20px}
+.accueil h1{font-family:var(--titre);font-size:2rem;margin:0 0 6px;letter-spacing:-.01em}
+.accueil h1::after{content:"";display:block;height:3px;width:56px;background:var(--gold);border-radius:2px;margin-top:10px}
+.accueil p{color:var(--muted);margin:10px 0}
+.accueil .acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.err{color:var(--neg);min-height:1.4em;margin:8px 0}
+.note{font-size:.82rem;color:var(--muted);margin:22px 0 0;line-height:1.5}
+
+/* barre d'onglets */
+nav{flex:none;background:var(--band);border-top:2px solid var(--gold);display:flex;
+  padding:0 max(0px,env(safe-area-inset-left,0px)) env(safe-area-inset-bottom,0px) max(0px,env(safe-area-inset-right,0px))}
+nav button{flex:1;border:0;background:none;padding:9px 2px 8px;color:var(--band-mute);font-size:.7rem;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="page"]{color:var(--band-fg);font-weight:700}
+nav button[aria-current="page"] svg{stroke:var(--gold)}
+/* saisie */
+.ico.plus{background:var(--gold)!important;border-color:var(--gold)!important;color:#0A1428!important;font-size:1.7rem;font-weight:500;line-height:1}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding-block:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 24px);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.sheet h1{font-family:var(--titre);font-size:1.35rem;margin:10px 0 4px}
+.fld{display:block;margin:14px 0 0}
+.fld>span{display:block;font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
+.fld input,.fld select{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:1rem;min-width:0}
+.fld input.mt{font-size:2rem;font-weight:650;letter-spacing:-.01em;padding:12px 14px}
+.sheet .acts{display:flex;gap:10px;margin:22px 0 0}
+.sheet .acts .btn{flex:1}
+.sheet.picker{z-index:25}
+button.pick{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:1rem;min-height:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.pick::after{content:"›";float:right;color:var(--or);font-size:1.2rem;line-height:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 140px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:.88rem;z-index:30;max-width:90vw;text-align:center}
+.bandeau{display:block;width:100%;text-align:left;background:var(--surface2);border:1px solid var(--or);border-radius:12px;padding:11px 14px;margin:6px 0 0;color:var(--fg)}
+.badge.A{border-color:var(--or);color:var(--or)}
+.sup{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:4px 9px;font-size:.78rem;margin-left:8px}
+.sup.c{border-color:var(--neg);color:var(--neg)}
+@media (prefers-reduced-motion:no-preference){main>*{animation:ap .25s ease-out}@keyframes ap{from{opacity:.4;transform:translateY(4px)}}}
+</style>
+
+<div id="scroll"><div class="wrap" id="app"></div></div>
+<nav id="nav" hidden aria-label="Sections"></nav>
+<div class="sheet" id="sheet" hidden></div>
+<div class="sheet picker" id="picker" hidden></div>
+
+<script type="application/json" id="demo">{"format":"gestivisio-mobile","version":1,"dossier":"Julien et Aurore MARCHAND","genere":"2026-12-13T13:59:30","date_reference":"2026-12-13","synthese":{"Liquidités et épargne":78934.63,"Valorisation des portefeuilles":64287.8,"Reste à rembourser des emprunts":-237699.82,"Valorisation des biens":458908.0},"net":364430.61,"evolution":[{"annee":2023,"net":263155.57,"liquidites":47901.61,"portefeuilles":54727.4,"biens":458908.0,"emprunts":-298381.44},{"annee":2024,"net":295223.63,"liquidites":59788.44,"portefeuilles":54727.4,"biens":458908.0,"emprunts":-278200.21},{"annee":2025,"net":328704.21,"liquidites":72778.03,"portefeuilles":54727.4,"biens":458908.0,"emprunts":-257709.22},{"annee":2026,"net":364430.61,"liquidites":78934.63,"portefeuilles":64287.8,"biens":458908.0,"emprunts":-237699.82}],"comptes":[{"id":1,"nom":"CC Banque Horizon","type":"Compte courant","banque":"","clos":false,"solde":12952.14,"pointe":16419.84,"rapproche":16419.84},{"id":1703,"nom":"CC Aurore Caisse d'Épargne","type":"Épargne","banque":"","clos":false,"solde":10935.52,"pointe":12615.6,"rapproche":12615.6},{"id":1844,"nom":"Livret A Banque Horizon","type":"Épargne","banque":"","clos":false,"solde":31590.09,"pointe":30490.09,"rapproche":30490.09},{"id":1946,"nom":"LDDS Banque Horizon","type":"Épargne","banque":"","clos":false,"solde":11536.48,"pointe":11336.48,"rapproche":11336.48},{"id":1997,"nom":"PEL Banque Horizon","type":"Épargne","banque":"","clos":false,"solde":11920.4,"pointe":11920.4,"rapproche":11920.4}],"colonnes_operations":["id","compte","date","montant","tiers","categorie","note","etat"],"operations":[[1251,1,"2025-11-13",-230.49,"Castorama","Bricolage","Bricolage","R"],[1252,1,"2025-11-15",-323.62,"Banque Horizon","Ventilée","Echéance n°52","R"],[1253,1,"2025-11-16",-64.04,"Sushi Shop","Restaurant","Restaurant","R"],[1254,1,"2025-11-16",-80.02,"Kiabi","Vêtements","Vêtements","R"],[1255,1,"2025-11-17",-72.24,"Intermarché","Alimentation","Alimentation","R"],[1256,1,"2025-11-17",-74.97,"Lidl","Alimentation","Alimentation","R"],[1257,1,"2025-11-17",-46.63,"Carrefour","Alimentation","Alimentation","R"],[1258,1,"2025-11-18",-54.38,"Sushi Shop","Restaurant","Restaurant","R"],[1259,1,"2025-11-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°43","R"],[1260,1,"2025-11-20",-95.6,"Cinéma Pathé","Loisirs","Loisirs","R"],[1261,1,"2025-11-21",-219.03,"Leroy Merlin","Bricolage","Bricolage","R"],[1262,1,"2025-11-22",-27.3,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1263,1,"2025-11-24",-46.66,"Carrefour","Alimentation","Alimentation","R"],[1264,1,"2025-11-24",-79.71,"Lidl","Alimentation","Alimentation","R"],[1265,1,"2025-11-26",-45.54,"Lidl","Alimentation","Alimentation","R"],[1266,1,"2025-11-27",-68.13,"Lidl","Alimentation","Alimentation","R"],[1267,1,"2025-11-27",-84.64,"Leclerc","Carburant voiture","Carburant voiture","R"],[1268,1,"2025-11-28",2820.75,"Société Delmas Logistique","Ventilée","Salaire - Mois 11/2025, Mutuelle PP","R"],[1808,1703,"2025-11-28",2384.58,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 11/2025","R"],[1269,1,"2025-12-01",-80.39,"Carrefour","Alimentation","Alimentation","R"],[1270,1,"2025-12-02",-57.12,"Intermarché","Alimentation","Alimentation","R"],[1271,1,"2025-12-02",-68.9,"Carrefour","Alimentation","Alimentation","R"],[1272,1,"2025-12-03",650.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 12/2025","R"],[1273,1,"2025-12-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1809,1703,"2025-12-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1274,1,"2025-12-04",-134.96,"Zara","Vêtements","Vêtements","R"],[1275,1,"2025-12-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°74","R"],[1276,1,"2025-12-05",-65.41,"Auchan","Alimentation","Alimentation","R"],[1277,1,"2025-12-06",-223.17,"Leroy Merlin","Bricolage","Bricolage","R"],[1278,1,"2025-12-06",-952.65,"Booking","Vacances été","Vacances été","R"],[1279,1,"2025-12-07",-121.0,"EDF","Electricité","Mensualisation EDF","R"],[1280,1,"2025-12-07",-68.55,"Lidl","Alimentation","Alimentation","R"],[1281,1,"2025-12-07",-66.27,"Intermarché","Alimentation","Alimentation","R"],[1282,1,"2025-12-08",-129.6,"Action Logement","Ventilée","Echéance n°73","R"],[1283,1,"2025-12-09",-24.99,"Orange","Internet fibre","","R"],[1284,1,"2025-12-09",-95.71,"Decathlon","Vêtements","Vêtements","R"],[1285,1,"2025-12-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1286,1,"2025-12-10",-300.0,"Restos du Coeur","Dons","Don","R"],[1287,1,"2025-12-10",-60.16,"Intermarché","Alimentation","Alimentation","R"],[1288,1,"2025-12-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1289,1,"2025-12-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1920,1844,"2025-12-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1984,1946,"2025-12-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1290,1,"2025-12-11",-79.51,"Carrefour","Alimentation","Alimentation","R"],[1810,1703,"2025-12-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1921,1844,"2025-12-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1291,1,"2025-12-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1292,1,"2025-12-13",-49.75,"Intermarché","Alimentation","Alimentation","R"],[1293,1,"2025-12-13",-77.46,"Carrefour","Alimentation","Alimentation","R"],[1294,1,"2025-12-15",-323.62,"Banque Horizon","Ventilée","Echéance n°53","R"],[1295,1,"2025-12-15",-48.61,"Lidl","Alimentation","Alimentation","R"],[1296,1,"2025-12-16",-65.78,"Lidl","Alimentation","Alimentation","R"],[1297,1,"2025-12-17",-55.61,"Divers","Divers","Divers","R"],[1298,1,"2025-12-18",-79.81,"Intermarché","Alimentation","Alimentation","R"],[1299,1,"2025-12-18",-121.37,"Kiabi","Vêtements","Vêtements","R"],[1300,1,"2025-12-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°44","R"],[1301,1,"2025-12-26",-82.66,"Total Energies","Carburant voiture","Carburant voiture","R"],[1302,1,"2025-12-27",-60.45,"Pizzeria Roma","Restaurant","Restaurant","R"],[1303,1,"2025-12-28",2820.75,"Société Delmas Logistique","Ventilée","Salaire - Mois 12/2025, Mutuelle PP","R"],[1811,1703,"2025-12-28",2323.72,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 12/2025","R"],[1922,1844,"2025-12-31",548.17,"Banque Horizon","Intérêts Exonérés","Intérêts annuels Livret A","R"],[1985,1946,"2025-12-31",240.12,"Banque Horizon","Intérêts Exonérés","Intérêts annuels LDDS","R"],[2000,1997,"2025-12-31",206.8,"Banque Horizon","Intérêts Soumis IR","Intérêts annuels PEL","R"],[1304,1,"2026-01-01",-170.32,"Castorama","Bricolage","Bricolage","R"],[1305,1,"2026-01-02",-128.16,"Amazon","Cadeaux","Cadeaux","R"],[1306,1,"2026-01-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 01/2026","R"],[1307,1,"2026-01-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1812,1703,"2026-01-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1308,1,"2026-01-04",-62.4,"Banque Horizon","Frais bancaires","Cotisation carte et tenue de compte","R"],[1309,1,"2026-01-04",-52.19,"Auchan","Alimentation","Alimentation","R"],[1310,1,"2026-01-04",-40.54,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1311,1,"2026-01-04",-126.92,"Amazon","Cadeaux","Cadeaux","R"],[1312,1,"2026-01-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°75","R"],[1313,1,"2026-01-05",-55.1,"Divers","Divers","Divers","R"],[1314,1,"2026-01-06",-49.95,"Carrefour","Alimentation","Alimentation","R"],[1315,1,"2026-01-06",-117.23,"Kiabi","Vêtements","Vêtements","R"],[1316,1,"2026-01-06",-116.21,"Bowling","Loisirs","Loisirs","R"],[1317,1,"2026-01-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1318,1,"2026-01-08",-129.6,"Action Logement","Ventilée","Echéance n°74","R"],[1319,1,"2026-01-08",-79.15,"Lidl","Alimentation","Alimentation","R"],[1320,1,"2026-01-08",-48.64,"Sushi Shop","Restaurant","Restaurant","R"],[1321,1,"2026-01-08",-93.12,"Total Energies","Carburant voiture","Carburant voiture","R"],[1322,1,"2026-01-09",-24.99,"Orange","Internet fibre","","R"],[1323,1,"2026-01-09",-57.6,"Pizzeria Roma","Restaurant","Restaurant","R"],[1324,1,"2026-01-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1325,1,"2026-01-10",-63.3,"Lidl","Alimentation","Alimentation","R"],[1326,1,"2026-01-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1327,1,"2026-01-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1923,1844,"2026-01-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1986,1946,"2026-01-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1328,1,"2026-01-11",-57.94,"Auchan","Alimentation","Alimentation","R"],[1329,1,"2026-01-11",-25.43,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1813,1703,"2026-01-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1924,1844,"2026-01-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1330,1,"2026-01-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1331,1,"2026-01-12",-78.54,"Lidl","Alimentation","Alimentation","R"],[1332,1,"2026-01-12",-46.53,"Brasserie du Port","Restaurant","Restaurant","R"],[1333,1,"2026-01-14",-105.7,"Zara","Vêtements","Vêtements","R"],[1334,1,"2026-01-15",-323.62,"Banque Horizon","Ventilée","Echéance n°54","R"],[1335,1,"2026-01-16",-47.39,"Lidl","Alimentation","Alimentation","R"],[1336,1,"2026-01-17",-71.07,"Intermarché","Alimentation","Alimentation","R"],[1337,1,"2026-01-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°45","R"],[1338,1,"2026-01-20",-77.22,"Sushi Shop","Restaurant","Restaurant","R"],[1339,1,"2026-01-21",-71.94,"Total Energies","Carburant voiture","Carburant voiture","R"],[1340,1,"2026-01-21",-82.48,"Leclerc","Carburant voiture","Carburant voiture","R"],[1341,1,"2026-01-22",-53.18,"Auchan","Alimentation","Alimentation","R"],[1342,1,"2026-01-23",-54.74,"Auchan","Alimentation","Alimentation","R"],[1343,1,"2026-01-25",-53.43,"Lidl","Alimentation","Alimentation","R"],[1344,1,"2026-01-25",-103.05,"Amazon","Cadeaux","Cadeaux","R"],[1345,1,"2026-01-27",-46.82,"Intermarché","Alimentation","Alimentation","R"],[1346,1,"2026-01-28",2939.45,"Société Delmas Logistique","Ventilée","Salaire - Mois 01/2026, Mutuelle PP","R"],[1347,1,"2026-01-28",-73.87,"Brasserie du Port","Restaurant","Restaurant","R"],[1814,1703,"2026-01-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 01/2026","R"],[1348,1,"2026-02-01",-64.0,"Leclerc","Carburant voiture","Carburant voiture","R"],[1349,1,"2026-02-02",-52.43,"Carrefour","Alimentation","Alimentation","R"],[1350,1,"2026-02-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 02/2026","R"],[1351,1,"2026-02-03",-73.37,"Pizzeria Roma","Restaurant","Restaurant","R"],[1352,1,"2026-02-03",-63.51,"Divers","Divers","Divers","R"],[1353,1,"2026-02-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1815,1703,"2026-02-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1354,1,"2026-02-04",-66.76,"Intermarché","Alimentation","Alimentation","R"],[1355,1,"2026-02-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°76","R"],[1356,1,"2026-02-05",-61.34,"Intermarché","Alimentation","Alimentation","R"],[1357,1,"2026-02-05",-63.99,"Auchan","Alimentation","Alimentation","R"],[1358,1,"2026-02-05",-77.09,"Lidl","Alimentation","Alimentation","R"],[1359,1,"2026-02-05",-84.79,"Total Energies","Carburant voiture","Carburant voiture","R"],[1360,1,"2026-02-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1361,1,"2026-02-08",-129.6,"Action Logement","Ventilée","Echéance n°75","R"],[1362,1,"2026-02-09",-24.99,"Orange","Internet fibre","","R"],[1363,1,"2026-02-09",-69.07,"Lidl","Alimentation","Alimentation","R"],[1364,1,"2026-02-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1365,1,"2026-02-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1366,1,"2026-02-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1925,1844,"2026-02-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1987,1946,"2026-02-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1367,1,"2026-02-11",-51.95,"Sushi Shop","Restaurant","Restaurant","R"],[1816,1703,"2026-02-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1926,1844,"2026-02-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1368,1,"2026-02-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1369,1,"2026-02-12",-61.91,"Carrefour","Alimentation","Alimentation","R"],[1370,1,"2026-02-12",-47.87,"Intermarché","Alimentation","Alimentation","R"],[1371,1,"2026-02-12",-87.36,"Total Energies","Carburant voiture","Carburant voiture","R"],[1372,1,"2026-02-15",-323.62,"Banque Horizon","Ventilée","Echéance n°55","R"],[1373,1,"2026-02-15",-77.4,"Brasserie du Port","Restaurant","Restaurant","R"],[1374,1,"2026-02-16",-54.71,"Auchan","Alimentation","Alimentation","R"],[1375,1,"2026-02-16",-49.74,"Divers","Divers","Divers","R"],[1376,1,"2026-02-17",-45.66,"Dr Bernard","Médecin","Médecin","R"],[1377,1,"2026-02-17",-88.28,"Divers","Divers","Divers","R"],[1378,1,"2026-02-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°46","R"],[1379,1,"2026-02-20",-81.11,"Lidl","Alimentation","Alimentation","R"],[1380,1,"2026-02-20",-56.32,"Total Energies","Carburant voiture","Carburant voiture","R"],[1381,1,"2026-02-23",-56.32,"Pizzeria Roma","Restaurant","Restaurant","R"],[1382,1,"2026-02-24",-70.22,"Total Energies","Carburant voiture","Carburant voiture","R"],[1383,1,"2026-02-24",-186.0,"Castorama","Bricolage","Bricolage","R"],[1384,1,"2026-02-28",2939.45,"Société Delmas Logistique","Ventilée","Salaire - Mois 02/2026, Mutuelle PP","R"],[1385,1,"2026-02-28",-57.91,"Lidl","Alimentation","Alimentation","R"],[1817,1703,"2026-02-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 02/2026","R"],[1386,1,"2026-03-01",-87.65,"Leclerc","Carburant voiture","Carburant voiture","R"],[1387,1,"2026-03-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 03/2026","R"],[1388,1,"2026-03-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1818,1703,"2026-03-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1389,1,"2026-03-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°77","R"],[1390,1,"2026-03-05",-60.61,"Lidl","Alimentation","Alimentation","R"],[1391,1,"2026-03-05",-57.29,"Carrefour","Alimentation","Alimentation","R"],[1392,1,"2026-03-05",-30.7,"Dr Bernard","Médecin","Médecin","R"],[1393,1,"2026-03-06",-69.92,"Auchan","Alimentation","Alimentation","R"],[1394,1,"2026-03-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1395,1,"2026-03-07",-46.51,"Carrefour","Alimentation","Alimentation","R"],[1396,1,"2026-03-07",-27.24,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1397,1,"2026-03-08",-129.6,"Action Logement","Ventilée","Echéance n°76","R"],[1398,1,"2026-03-09",-24.99,"Orange","Internet fibre","","R"],[1399,1,"2026-03-09",-58.23,"Intermarché","Alimentation","Alimentation","R"],[1400,1,"2026-03-09",-310.3,"Garage Duval","Entretien voiture","Entretien voiture","R"],[1401,1,"2026-03-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1402,1,"2026-03-10",-48.61,"Auchan","Alimentation","Alimentation","R"],[1403,1,"2026-03-10",-65.47,"Sushi Shop","Restaurant","Restaurant","R"],[1404,1,"2026-03-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1405,1,"2026-03-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1927,1844,"2026-03-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1988,1946,"2026-03-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1819,1703,"2026-03-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1928,1844,"2026-03-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1406,1,"2026-03-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1407,1,"2026-03-12",-83.54,"Leclerc","Carburant voiture","Carburant voiture","R"],[1408,1,"2026-03-13",-79.38,"Carrefour","Alimentation","Alimentation","R"],[1409,1,"2026-03-13",-81.97,"Total Energies","Carburant voiture","Carburant voiture","R"],[1410,1,"2026-03-15",-455.0,"MAIF","Assurance habitation","","R"],[1411,1,"2026-03-15",-323.62,"Banque Horizon","Ventilée","Echéance n°56","R"],[1412,1,"2026-03-19",-71.73,"Sushi Shop","Restaurant","Restaurant","R"],[1413,1,"2026-03-19",-63.66,"Sushi Shop","Restaurant","Restaurant","R"],[1414,1,"2026-03-19",-87.36,"Total Energies","Carburant voiture","Carburant voiture","R"],[1415,1,"2026-03-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°47","R"],[1416,1,"2026-03-20",-182.5,"Leroy Merlin","Bricolage","Bricolage","R"],[1417,1,"2026-03-21",-71.22,"Lidl","Alimentation","Alimentation","R"],[1418,1,"2026-03-22",-72.61,"Lidl","Alimentation","Alimentation","R"],[1419,1,"2026-03-25",-85.97,"Zara","Vêtements","Vêtements","R"],[1420,1,"2026-03-26",-40.39,"Dr Lefèvre","Médecin","Médecin","R"],[1421,1,"2026-03-27",-106.45,"Cinéma Pathé","Loisirs","Loisirs","R"],[1422,1,"2026-03-28",2879.12,"Société Delmas Logistique","Ventilée","Salaire - Mois 03/2026, Mutuelle PP","R"],[1423,1,"2026-03-28",-78.07,"Lidl","Alimentation","Alimentation","R"],[1820,1703,"2026-03-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 03/2026","R"],[1424,1,"2026-04-01",-52.85,"Pizzeria Roma","Restaurant","Restaurant","R"],[1425,1,"2026-04-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 04/2026","R"],[1426,1,"2026-04-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1821,1703,"2026-04-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1427,1,"2026-04-05",-259.0,"Syndic Foncia Lille","Charges copropriété studio","Appel de charges 2e trimestre","R"],[1428,1,"2026-04-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°78","R"],[1429,1,"2026-04-05",-53.89,"Carrefour","Alimentation","Alimentation","R"],[1430,1,"2026-04-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1431,1,"2026-04-07",-73.06,"Leclerc","Carburant voiture","Carburant voiture","R"],[1432,1,"2026-04-08",-129.6,"Action Logement","Ventilée","Echéance n°77","R"],[1433,1,"2026-04-09",-24.99,"Orange","Internet fibre","","R"],[1434,1,"2026-04-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1435,1,"2026-04-10",-60.31,"Auchan","Alimentation","Alimentation","R"],[1436,1,"2026-04-10",-31.45,"Dr Bernard","Médecin","Médecin","R"],[1437,1,"2026-04-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1438,1,"2026-04-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1929,1844,"2026-04-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1989,1946,"2026-04-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1822,1703,"2026-04-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1930,1844,"2026-04-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1439,1,"2026-04-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1440,1,"2026-04-13",-84.11,"Divers","Divers","Divers","R"],[1441,1,"2026-04-14",-55.47,"Lidl","Alimentation","Alimentation","R"],[1442,1,"2026-04-15",-323.62,"Banque Horizon","Ventilée","Echéance n°57","R"],[1443,1,"2026-04-16",-71.52,"Intermarché","Alimentation","Alimentation","R"],[1444,1,"2026-04-16",-72.92,"Auchan","Alimentation","Alimentation","R"],[1445,1,"2026-04-17",-53.28,"Sushi Shop","Restaurant","Restaurant","R"],[1446,1,"2026-04-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°48","R"],[1447,1,"2026-04-21",-84.82,"Leclerc","Carburant voiture","Carburant voiture","R"],[1448,1,"2026-04-23",-74.22,"Lidl","Alimentation","Alimentation","R"],[1449,1,"2026-04-23",-101.76,"Kiabi","Vêtements","Vêtements","R"],[1450,1,"2026-04-23",-31.29,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1451,1,"2026-04-24",-54.65,"Carrefour","Alimentation","Alimentation","R"],[1452,1,"2026-04-25",-60.23,"Pizzeria Roma","Restaurant","Restaurant","R"],[1453,1,"2026-04-27",-93.55,"Total Energies","Carburant voiture","Carburant voiture","R"],[1454,1,"2026-04-27",-25.59,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1455,1,"2026-04-27",-119.31,"Parc Astérix","Loisirs","Loisirs","R"],[1456,1,"2026-04-28",2939.45,"Société Delmas Logistique","Ventilée","Salaire - Mois 04/2026, Mutuelle PP","R"],[1823,1703,"2026-04-28",2385.68,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 04/2026","R"],[1457,1,"2026-05-02",-34.92,"Dr Lefèvre","Médecin","Médecin","R"],[1458,1,"2026-05-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 05/2026","R"],[1459,1,"2026-05-03",-70.29,"Total Energies","Carburant voiture","Carburant voiture","R"],[1460,1,"2026-05-03",-993.17,"Booking","Vacances été","Vacances été","R"],[1461,1,"2026-05-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1824,1703,"2026-05-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1462,1,"2026-05-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°79","R"],[1463,1,"2026-05-05",-68.41,"Lidl","Alimentation","Alimentation","R"],[1464,1,"2026-05-05",-67.67,"Lidl","Alimentation","Alimentation","R"],[1465,1,"2026-05-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1466,1,"2026-05-08",-129.6,"Action Logement","Ventilée","Echéance n°78","R"],[1467,1,"2026-05-08",-119.93,"Bowling","Loisirs","Loisirs","R"],[1468,1,"2026-05-09",-24.99,"Orange","Internet fibre","","R"],[1469,1,"2026-05-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1470,1,"2026-05-10",-69.99,"Intermarché","Alimentation","Alimentation","R"],[1471,1,"2026-05-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1472,1,"2026-05-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1931,1844,"2026-05-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1990,1946,"2026-05-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1825,1703,"2026-05-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1932,1844,"2026-05-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1473,1,"2026-05-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1474,1,"2026-05-12",-64.28,"Pizzeria Roma","Restaurant","Restaurant","R"],[1475,1,"2026-05-12",-27.9,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1476,1,"2026-05-12",-26.42,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1477,1,"2026-05-13",-66.39,"Intermarché","Alimentation","Alimentation","R"],[1478,1,"2026-05-13",-190.42,"Castorama","Bricolage","Bricolage","R"],[1479,1,"2026-05-15",-323.62,"Banque Horizon","Ventilée","Echéance n°58","R"],[1480,1,"2026-05-15",-54.91,"Intermarché","Alimentation","Alimentation","R"],[1481,1,"2026-05-16",-61.55,"Auchan","Alimentation","Alimentation","R"],[1482,1,"2026-05-16",-86.04,"Cinéma Pathé","Loisirs","Loisirs","R"],[1483,1,"2026-05-17",-63.88,"Intermarché","Alimentation","Alimentation","R"],[1484,1,"2026-05-17",-74.9,"Intermarché","Alimentation","Alimentation","R"],[1485,1,"2026-05-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°49","R"],[1486,1,"2026-05-22",-89.9,"Leclerc","Carburant voiture","Carburant voiture","R"],[1487,1,"2026-05-23",-125.73,"Fnac","Cadeaux","Cadeaux","R"],[1488,1,"2026-05-27",-53.22,"Sushi Shop","Restaurant","Restaurant","R"],[1489,1,"2026-05-28",2879.12,"Société Delmas Logistique","Ventilée","Salaire - Mois 05/2026, Mutuelle PP","R"],[1826,1703,"2026-05-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 05/2026","R"],[1490,1,"2026-06-02",-55.0,"Auchan","Alimentation","Alimentation","R"],[1491,1,"2026-06-02",-66.08,"Auchan","Alimentation","Alimentation","R"],[1492,1,"2026-06-02",-142.54,"Zara","Vêtements","Vêtements","R"],[1493,1,"2026-06-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 06/2026","R"],[1494,1,"2026-06-03",-70.77,"Auchan","Alimentation","Alimentation","R"],[1495,1,"2026-06-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1827,1703,"2026-06-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1496,1,"2026-06-04",-71.33,"Lidl","Alimentation","Alimentation","R"],[1497,1,"2026-06-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°80","R"],[1498,1,"2026-06-06",-66.89,"Brasserie du Port","Restaurant","Restaurant","R"],[1499,1,"2026-06-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1500,1,"2026-06-07",-1337.92,"Booking","Vacances été","Vacances été","R"],[1501,1,"2026-06-08",-129.6,"Action Logement","Ventilée","Echéance n°79","R"],[1502,1,"2026-06-08",-83.2,"Lidl","Alimentation","Alimentation","R"],[1503,1,"2026-06-09",-24.99,"Orange","Internet fibre","","R"],[1504,1,"2026-06-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1505,1,"2026-06-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1506,1,"2026-06-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1933,1844,"2026-06-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1991,1946,"2026-06-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1828,1703,"2026-06-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1934,1844,"2026-06-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1507,1,"2026-06-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1508,1,"2026-06-12",-64.45,"Lidl","Alimentation","Alimentation","R"],[1509,1,"2026-06-12",-180.23,"Amazon","Cadeaux","Cadeaux","R"],[1510,1,"2026-06-13",-69.96,"Auchan","Alimentation","Alimentation","R"],[1511,1,"2026-06-13",-60.4,"Leclerc","Carburant voiture","Carburant voiture","R"],[1512,1,"2026-06-14",421.3,"Bourse Direct","Dividendes","Dividendes compte-titres","R"],[1513,1,"2026-06-15",-323.62,"Banque Horizon","Ventilée","Echéance n°59","R"],[1514,1,"2026-06-15",-109.55,"Decathlon","Vêtements","Vêtements","R"],[1515,1,"2026-06-15",-93.74,"Bowling","Loisirs","Loisirs","R"],[1516,1,"2026-06-20",-2400.0,"Gan Assurances","Versement PER","Versement PER Gan","R"],[1517,1,"2026-06-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°50","R"],[1518,1,"2026-06-22",-78.79,"Auchan","Alimentation","Alimentation","R"],[1519,1,"2026-06-22",-47.13,"Lidl","Alimentation","Alimentation","R"],[1520,1,"2026-06-23",-38.01,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1521,1,"2026-06-24",-80.94,"Lidl","Alimentation","Alimentation","R"],[1522,1,"2026-06-26",-55.5,"Lidl","Alimentation","Alimentation","R"],[1523,1,"2026-06-26",-68.41,"Lidl","Alimentation","Alimentation","R"],[1524,1,"2026-06-26",-81.97,"Zara","Vêtements","Vêtements","R"],[1525,1,"2026-06-28",2879.12,"Société Delmas Logistique","Ventilée","Salaire - Mois 06/2026, Mutuelle PP","R"],[1526,1,"2026-06-28",-79.28,"Leclerc","Carburant voiture","Carburant voiture","R"],[1829,1703,"2026-06-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 06/2026","R"],[1527,1,"2026-07-01",-811.91,"Camping Les Pins","Vacances été","Vacances été","R"],[1528,1,"2026-07-01",2500.0,"Livret A Banque Horizon","Virement","Virement du Livret A Banque Horizon sur le CC Banque Horiz","R"],[1935,1844,"2026-07-01",-2500.0,"CC Banque Horizon","Virement","Virement du Livret A Banque Horizon sur le CC Banque Horiz","R"],[1529,1,"2026-07-02",-59.59,"Leclerc","Carburant voiture","Carburant voiture","R"],[1530,1,"2026-07-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 07/2026","R"],[1531,1,"2026-07-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1830,1703,"2026-07-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1532,1,"2026-07-04",-47.43,"Lidl","Alimentation","Alimentation","R"],[1533,1,"2026-07-04",-60.49,"Leclerc","Carburant voiture","Carburant voiture","R"],[1534,1,"2026-07-04",-135.92,"Amazon","Cadeaux","Cadeaux","R"],[1535,1,"2026-07-04",-365.4,"Garage Duval","Entretien voiture","Entretien voiture","R"],[1536,1,"2026-07-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°81","R"],[1537,1,"2026-07-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1538,1,"2026-07-07",-57.65,"Intermarché","Alimentation","Alimentation","R"],[1539,1,"2026-07-08",-129.6,"Action Logement","Ventilée","Echéance n°80","R"],[1540,1,"2026-07-08",-73.08,"Lidl","Alimentation","Alimentation","R"],[1541,1,"2026-07-08",-75.19,"Carrefour","Alimentation","Alimentation","R"],[1542,1,"2026-07-09",-24.99,"Orange","Internet fibre","","R"],[1543,1,"2026-07-09",-55.69,"Intermarché","Alimentation","Alimentation","R"],[1544,1,"2026-07-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1545,1,"2026-07-10",-66.9,"Intermarché","Alimentation","Alimentation","R"],[1546,1,"2026-07-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1547,1,"2026-07-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1936,1844,"2026-07-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1992,1946,"2026-07-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1831,1703,"2026-07-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1937,1844,"2026-07-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1548,1,"2026-07-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1549,1,"2026-07-12",-54.63,"Auchan","Alimentation","Alimentation","R"],[1550,1,"2026-07-12",-60.55,"Intermarché","Alimentation","Alimentation","R"],[1551,1,"2026-07-12",-93.62,"Leclerc","Carburant voiture","Carburant voiture","R"],[1552,1,"2026-07-14",-33.09,"Dr Lefèvre","Médecin","Médecin","R"],[1553,1,"2026-07-15",-323.62,"Banque Horizon","Ventilée","Echéance n°60","R"],[1554,1,"2026-07-15",-61.97,"Auchan","Alimentation","Alimentation","R"],[1555,1,"2026-07-16",-54.3,"Brasserie du Port","Restaurant","Restaurant","R"],[1556,1,"2026-07-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°51","R"],[1557,1,"2026-07-20",-82.68,"Auchan","Alimentation","Alimentation","R"],[1558,1,"2026-07-20",-88.59,"Total Energies","Carburant voiture","Carburant voiture","R"],[1559,1,"2026-07-21",-57.39,"Leclerc","Carburant voiture","Carburant voiture","R"],[1560,1,"2026-07-23",-68.97,"Auchan","Alimentation","Alimentation","R"],[1561,1,"2026-07-23",-73.3,"Total Energies","Carburant voiture","Carburant voiture","R"],[1562,1,"2026-07-27",-88.58,"Total Energies","Carburant voiture","Carburant voiture","R"],[1563,1,"2026-07-28",2905.51,"Société Delmas Logistique","Ventilée","Salaire - Mois 07/2026, Mutuelle PP","R"],[1832,1703,"2026-07-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 07/2026","R"],[1564,1,"2026-08-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 08/2026","R"],[1565,1,"2026-08-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1833,1703,"2026-08-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1566,1,"2026-08-04",-131.97,"Kiabi","Vêtements","Vêtements","R"],[1567,1,"2026-08-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°82","R"],[1568,1,"2026-08-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1569,1,"2026-08-07",-74.52,"Auchan","Alimentation","Alimentation","R"],[1570,1,"2026-08-07",-55.95,"Brasserie du Port","Restaurant","Restaurant","R"],[1571,1,"2026-08-07",-74.44,"Leclerc","Carburant voiture","Carburant voiture","R"],[1572,1,"2026-08-07",-133.12,"Decathlon","Vêtements","Vêtements","R"],[1573,1,"2026-08-08",-129.6,"Action Logement","Ventilée","Echéance n°81","R"],[1574,1,"2026-08-08",-53.36,"Carrefour","Alimentation","Alimentation","R"],[1575,1,"2026-08-09",-24.99,"Orange","Internet fibre","","R"],[1576,1,"2026-08-09",-83.51,"Carrefour","Alimentation","Alimentation","R"],[1577,1,"2026-08-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1578,1,"2026-08-10",-51.74,"Lidl","Alimentation","Alimentation","R"],[1579,1,"2026-08-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1580,1,"2026-08-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1938,1844,"2026-08-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1993,1946,"2026-08-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1581,1,"2026-08-11",-68.55,"Brasserie du Port","Restaurant","Restaurant","R"],[1834,1703,"2026-08-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1939,1844,"2026-08-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1582,1,"2026-08-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1583,1,"2026-08-13",-60.91,"Brasserie du Port","Restaurant","Restaurant","R"],[1584,1,"2026-08-14",-80.12,"Intermarché","Alimentation","Alimentation","R"],[1585,1,"2026-08-15",-323.62,"Banque Horizon","Ventilée","Echéance n°61","R"],[1586,1,"2026-08-15",-52.89,"Auchan","Alimentation","Alimentation","R"],[1587,1,"2026-08-15",-44.17,"Dr Bernard","Médecin","Médecin","R"],[1588,1,"2026-08-18",-82.29,"Leclerc","Carburant voiture","Carburant voiture","R"],[1589,1,"2026-08-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°52","R"],[1590,1,"2026-08-23",-66.72,"Parc Astérix","Loisirs","Loisirs","R"],[1591,1,"2026-08-25",-77.66,"Lidl","Alimentation","Alimentation","R"],[1592,1,"2026-08-25",-76.66,"Auchan","Alimentation","Alimentation","R"],[1593,1,"2026-08-26",-49.34,"Auchan","Alimentation","Alimentation","R"],[1594,1,"2026-08-28",2939.45,"Société Delmas Logistique","Ventilée","Salaire - Mois 08/2026, Mutuelle PP","R"],[1595,1,"2026-08-28",-72.73,"Carrefour","Alimentation","Alimentation","R"],[1835,1703,"2026-08-28",2359.06,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 08/2026","R"],[1596,1,"2026-09-02",-81.56,"Pizzeria Roma","Restaurant","Restaurant","R"],[1597,1,"2026-09-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 09/2026","R"],[1598,1,"2026-09-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1836,1703,"2026-09-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho","R"],[1599,1,"2026-09-04",-55.12,"Lidl","Alimentation","Alimentation","R"],[1600,1,"2026-09-04",-70.31,"Total Energies","Carburant voiture","Carburant voiture","R"],[1601,1,"2026-09-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°83","R"],[1602,1,"2026-09-05",-37.15,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1603,1,"2026-09-07",-124.0,"EDF","Electricité","Mensualisation EDF","R"],[1604,1,"2026-09-07",-75.24,"Auchan","Alimentation","Alimentation","R"],[1605,1,"2026-09-07",-149.61,"Decathlon","Vêtements","Vêtements","R"],[1606,1,"2026-09-08",-129.6,"Action Logement","Ventilée","Echéance n°82","R"],[1607,1,"2026-09-08",-98.52,"Decathlon","Vêtements","Vêtements","R"],[1608,1,"2026-09-09",-24.99,"Orange","Internet fibre","","R"],[1609,1,"2026-09-10",-9.99,"Free Mobile","Téléphone mobile","","R"],[1610,1,"2026-09-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1611,1,"2026-09-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1940,1844,"2026-09-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz","R"],[1994,1946,"2026-09-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon","R"],[1837,1703,"2026-09-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1941,1844,"2026-09-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban","R"],[1612,1,"2026-09-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport","R"],[1613,1,"2026-09-14",-89.72,"Total Energies","Carburant voiture","Carburant voiture","R"],[1614,1,"2026-09-15",-735.0,"MAIF","Assurance auto","","R"],[1615,1,"2026-09-15",-323.62,"Banque Horizon","Ventilée","Echéance n°62","R"],[1616,1,"2026-09-15",-73.65,"Lidl","Alimentation","Alimentation","R"],[1617,1,"2026-09-15",-48.62,"Intermarché","Alimentation","Alimentation","R"],[1618,1,"2026-09-15",-56.26,"Leclerc","Carburant voiture","Carburant voiture","R"],[1619,1,"2026-09-17",-72.66,"Lidl","Alimentation","Alimentation","R"],[1620,1,"2026-09-17",-86.99,"Decathlon","Vêtements","Vêtements","R"],[1621,1,"2026-09-19",-63.35,"Lidl","Alimentation","Alimentation","R"],[1622,1,"2026-09-19",-98.55,"Bowling","Loisirs","Loisirs","R"],[1623,1,"2026-09-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°53","R"],[1624,1,"2026-09-20",-67.45,"Auchan","Alimentation","Alimentation","R"],[1625,1,"2026-09-21",-67.21,"Intermarché","Alimentation","Alimentation","R"],[1626,1,"2026-09-23",-51.68,"Auchan","Alimentation","Alimentation","R"],[1627,1,"2026-09-23",-71.06,"Lidl","Alimentation","Alimentation","R"],[1628,1,"2026-09-23",-259.78,"Leroy Merlin","Bricolage","Bricolage","R"],[1629,1,"2026-09-24",-246.53,"Leroy Merlin","Bricolage","Bricolage","R"],[1630,1,"2026-09-25",-508.0,"DGFIP","Impôt sur le revenu","Solde impôt sur le revenu","R"],[1631,1,"2026-09-26",-36.5,"Pharmacie Centrale","Pharmacie","Pharmacie","R"],[1632,1,"2026-09-27",-88.74,"Leclerc","Carburant voiture","Carburant voiture","R"],[1633,1,"2026-09-28",2879.12,"Société Delmas Logistique","Ventilée","Salaire - Mois 09/2026, Mutuelle PP","R"],[1634,1,"2026-09-28",-57.17,"Pizzeria Roma","Restaurant","Restaurant","R"],[1838,1703,"2026-09-28",2419.92,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 09/2026","R"],[1635,1,"2026-10-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 10/2026",""],[1636,1,"2026-10-03",-103.93,"Bowling","Loisirs","Loisirs",""],[1637,1,"2026-10-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho",""],[1839,1703,"2026-10-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho",""],[1638,1,"2026-10-04",-68.17,"Auchan","Alimentation","Alimentation",""],[1639,1,"2026-10-04",-73.59,"Intermarché","Alimentation","Alimentation",""],[1640,1,"2026-10-05",-259.0,"Syndic Foncia Lille","Charges copropriété studio","Appel de charges 4e trimestre",""],[1641,1,"2026-10-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°84",""],[1642,1,"2026-10-05",-205.4,"Castorama","Bricolage","Bricolage",""],[1643,1,"2026-10-05",-87.03,"Cinéma Pathé","Loisirs","Loisirs",""],[1644,1,"2026-10-07",-124.0,"EDF","Electricité","Mensualisation EDF",""],[1645,1,"2026-10-07",-102.17,"Cinéma Pathé","Loisirs","Loisirs",""],[1646,1,"2026-10-08",-129.6,"Action Logement","Ventilée","Echéance n°83",""],[1647,1,"2026-10-08",-63.75,"Auchan","Alimentation","Alimentation",""],[1648,1,"2026-10-08",-46.99,"Auchan","Alimentation","Alimentation",""],[1649,1,"2026-10-09",-24.99,"Orange","Internet fibre","",""],[1650,1,"2026-10-09",-77.31,"Intermarché","Alimentation","Alimentation",""],[1651,1,"2026-10-09",-70.69,"Carrefour","Alimentation","Alimentation",""],[1652,1,"2026-10-10",-9.99,"Free Mobile","Téléphone mobile","",""],[1653,1,"2026-10-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz",""],[1654,1,"2026-10-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon",""],[1942,1844,"2026-10-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz",""],[1995,1946,"2026-10-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon",""],[1840,1703,"2026-10-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban",""],[1943,1844,"2026-10-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban",""],[1655,1,"2026-10-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport",""],[1656,1,"2026-10-12",-49.08,"Auchan","Alimentation","Alimentation",""],[1657,1,"2026-10-13",-28.02,"Dr Lefèvre","Médecin","Médecin",""],[1658,1,"2026-10-13",-59.36,"Divers","Divers","Divers",""],[1659,1,"2026-10-14",-35.34,"Pharmacie Centrale","Pharmacie","Pharmacie",""],[1660,1,"2026-10-15",-323.62,"Banque Horizon","Ventilée","Echéance n°63",""],[1661,1,"2026-10-17",-74.82,"Auchan","Alimentation","Alimentation",""],[1662,1,"2026-10-17",-79.48,"Brasserie du Port","Restaurant","Restaurant",""],[1663,1,"2026-10-17",-86.24,"Total Energies","Carburant voiture","Carburant voiture",""],[1664,1,"2026-10-19",-67.25,"Bowling","Loisirs","Loisirs",""],[1665,1,"2026-10-20",-1850.0,"DGFIP","Taxe foncière","Taxe foncière Les Tilleuls",""],[1666,1,"2026-10-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°54",""],[1667,1,"2026-10-21",-106.46,"Amazon","Cadeaux","Cadeaux",""],[1668,1,"2026-10-22",-93.87,"Decathlon","Vêtements","Vêtements",""],[1669,1,"2026-10-23",-99.95,"Decathlon","Vêtements","Vêtements",""],[1670,1,"2026-10-27",-70.38,"Carrefour","Alimentation","Alimentation",""],[1671,1,"2026-10-28",2879.12,"Société Delmas Logistique","Ventilée","Salaire - Mois 10/2026, Mutuelle PP",""],[1672,1,"2026-10-28",-438.57,"Garage Duval","Entretien voiture","Entretien voiture",""],[1841,1703,"2026-10-28",2419.92,"Cabinet Médical Saint-Louis","Ventilée","Salaire - Mois 10/2026",""],[1673,1,"2026-11-01",-68.94,"Carrefour","Alimentation","Alimentation",""],[1674,1,"2026-11-03",665.0,"Locataire Fabre","Revenus locatifs studio Lille","Loyer 11/2026",""],[1675,1,"2026-11-03",1850.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho",""],[1842,1703,"2026-11-03",-1850.0,"CC Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le CC Banque Ho",""],[1676,1,"2026-11-05",-1037.42,"Banque Horizon","Ventilée","Echéance n°85",""],[1677,1,"2026-11-06",-67.2,"Total Energies","Carburant voiture","Carburant voiture",""],[1678,1,"2026-11-06",-87.62,"Total Energies","Carburant voiture","Carburant voiture",""],[1679,1,"2026-11-07",-124.0,"EDF","Electricité","Mensualisation EDF",""],[1680,1,"2026-11-08",-129.6,"Action Logement","Ventilée","Echéance n°84",""],[1681,1,"2026-11-08",-82.49,"Auchan","Alimentation","Alimentation",""],[1682,1,"2026-11-08",-69.39,"Carrefour","Alimentation","Alimentation",""],[1683,1,"2026-11-08",-133.51,"Amazon","Cadeaux","Cadeaux",""],[1684,1,"2026-11-09",-24.99,"Orange","Internet fibre","",""],[1685,1,"2026-11-10",-9.99,"Free Mobile","Téléphone mobile","",""],[1686,1,"2026-11-10",-83.53,"Carrefour","Alimentation","Alimentation",""],[1687,1,"2026-11-10",-350.0,"Livret A Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz",""],[1688,1,"2026-11-10",-100.0,"LDDS Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon",""],[1944,1844,"2026-11-10",350.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le Livret A Banque Horiz",""],[1996,1946,"2026-11-10",100.0,"CC Banque Horizon","Virement","Virement du CC Banque Horizon sur le LDDS Banque Horizon",""],[1843,1703,"2026-11-11",-200.0,"Livret A Banque Horizon","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban",""],[1945,1844,"2026-11-11",200.0,"CC Aurore Caisse d'Épargne","Virement","Virement du CC Aurore Caisse d'Épargne sur le Livret A Ban",""],[1689,1,"2026-11-12",-39.9,"Fitness Park","Loisirs","Abonnement salle de sport",""],[1690,1,"2026-11-14",-76.81,"Leclerc","Carburant voiture","Carburant voiture",""],[1691,1,"2026-11-15",-323.62,"Banque Horizon","Ventilée","Echéance n°64",""],[1692,1,"2026-11-15",-64.29,"Auchan","Alimentation","Alimentation",""],[1693,1,"2026-11-16",-254.65,"Leroy Merlin","Bricolage","Bricolage",""],[1694,1,"2026-11-18",-61.73,"Lidl","Alimentation","Alimentation",""],[1695,1,"2026-11-20",-613.79,"Crédit Foncier","Ventilée","Echéance n°55",""],[1696,1,"2026-11-20",-48.59,"Intermarché","Alimentation","Alimentation",""],[1697,1,"2026-11-20",-72.72,"Leclerc","Carburant voiture","Carburant voiture",""],[1698,1,"2026-11-20",-53.6,"Leclerc","Carburant voiture","Carburant voiture",""],[1699,1,"2026-11-21",-30.62,"Pharmacie Centrale","Pharmacie","Pharmacie",""],[1700,1,"2026-11-21",-153.56,"Castorama","Bricolage","Bricolage",""],[1701,1,"2026-11-21",-86.45,"Divers","Divers","Divers",""],[1702,1,"2026-11-23",-77.65,"Lidl","Alimentation","Alimentation",""]],"mensuel":[{"mois":"2026-01","recettes":7899.02,"depenses":-4827.26},{"mois":"2026-02","recettes":7899.02,"depenses":-4264.03},{"mois":"2026-03","recettes":7819.02,"depenses":-4915.43},{"mois":"2026-04","recettes":7934.02,"depenses":-4032.18},{"mois":"2026-05","recettes":7819.02,"depenses":-4898.57},{"mois":"2026-06","recettes":8240.32,"depenses":-7888.56},{"mois":"2026-07","recettes":7854.02,"depenses":-5119.79},{"mois":"2026-08","recettes":7899.02,"depenses":-3892.38},{"mois":"2026-09","recettes":7899.02,"depenses":-5845.41},{"mois":"2026-10","recettes":7899.02,"depenses":-6793.62},{"mois":"2026-11","recettes":665.0,"depenses":-2132.93},{"mois":"2026-12","recettes":0.0,"depenses":0.0}],"categories":{"mois_ref":"2026-11","mois":[{"categorie":"Alimentation","montant":-556.61},{"categorie":"Bricolage","montant":-408.21},{"categorie":"Carburant voiture","montant":-357.95},{"categorie":"Intérêts Emprunt Maison Les Tilleuls","montant":-160.71},{"categorie":"Cadeaux","montant":-133.51},{"categorie":"Electricité","montant":-124.0},{"categorie":"Intérêts Emprunt Studio Lille","montant":-91.8},{"categorie":"Divers","montant":-86.45},{"categorie":"Assurance emprunt","montant":-68.2},{"categorie":"Loisirs","montant":-39.9},{"categorie":"Intérêts Emprunt Travaux","montant":-30.7},{"categorie":"Pharmacie","montant":-30.62},{"categorie":"Internet fibre","montant":-24.99},{"categorie":"Téléphone mobile","montant":-9.99},{"categorie":"Intérêts Emprunt Action Logement","montant":-9.29}],"annee":[{"categorie":"Alimentation","montant":-7001.28},{"categorie":"Sécurité sociale","montant":-5322.88},{"categorie":"CSG déductible","montant":-4773.51},{"categorie":"Vacances été","montant":-3143.0},{"categorie":"Carburant voiture","montant":-2929.56},{"categorie":"Retraite complémentaire","montant":-2886.53},{"categorie":"Versement PER","montant":-2400.0},{"categorie":"CSG non déductible","montant":-2035.78},{"categorie":"Prélèvement à la source","montant":-2005.66},{"categorie":"Taxe foncière","montant":-1850.0},{"categorie":"Bricolage","montant":-1849.16},{"categorie":"Intérêts Emprunt Maison Les Tilleuls","montant":-1819.42},{"categorie":"Loisirs","montant":-1606.23},{"categorie":"Restaurant","montant":-1572.43},{"categorie":"Vêtements","montant":-1538.75}]},"echeances":[{"date":"2026-12-15","libelle":"Emprunt Banque Horizon Travaux 35 K€","compte":"CC Banque Horizon","montant":-323.62},{"date":"2026-12-20","libelle":"Emprunt Crédit Foncier Studio Lille 95 K€","compte":"CC Banque Horizon","montant":-613.79},{"date":"2027-01-03","libelle":"Loyer studio Lille","compte":"CC Banque Horizon","montant":665.0},{"date":"2027-01-05","libelle":"Emprunt Banque Horizon Maison Les Tilleuls 210 K€","compte":"CC Banque Horizon","montant":-1037.42},{"date":"2027-01-07","libelle":"Electricité maison","compte":"CC Banque Horizon","montant":-124.0},{"date":"2027-01-08","libelle":"Emprunt Action Logement Les Tilleuls 20 K€","compte":"CC Banque Horizon","montant":-129.6},{"date":"2027-01-09","libelle":"Internet fibre","compte":"CC Banque Horizon","montant":-24.99},{"date":"2027-01-10","libelle":"Téléphone mobile","compte":"CC Banque Horizon","montant":-9.99},{"date":"2027-01-12","libelle":"Salle de sport","compte":"CC Banque Horizon","montant":-39.9},{"date":"2027-01-15","libelle":"Emprunt Banque Horizon Travaux 35 K€","compte":"CC Banque Horizon","montant":-323.62},{"date":"2027-01-20","libelle":"Emprunt Crédit Foncier Studio Lille 95 K€","compte":"CC Banque Horizon","montant":-613.79},{"date":"2027-02-03","libelle":"Loyer studio Lille","compte":"CC Banque Horizon","montant":665.0},{"date":"2027-02-05","libelle":"Emprunt Banque Horizon Maison Les Tilleuls 210 K€","compte":"CC Banque Horizon","montant":-1037.42},{"date":"2027-02-07","libelle":"Electricité maison","compte":"CC Banque Horizon","montant":-124.0},{"date":"2027-02-08","libelle":"Emprunt Action Logement Les Tilleuls 20 K€","compte":"CC Banque Horizon","montant":-129.6},{"date":"2027-02-09","libelle":"Internet fibre","compte":"CC Banque Horizon","montant":-24.99},{"date":"2027-02-10","libelle":"Téléphone mobile","compte":"CC Banque Horizon","montant":-9.99},{"date":"2027-02-12","libelle":"Salle de sport","compte":"CC Banque Horizon","montant":-39.9},{"date":"2027-02-15","libelle":"Emprunt Banque Horizon Travaux 35 K€","compte":"CC Banque Horizon","montant":-323.62},{"date":"2027-02-20","libelle":"Emprunt Crédit Foncier Studio Lille 95 K€","compte":"CC Banque Horizon","montant":-613.79},{"date":"2027-03-03","libelle":"Loyer studio Lille","compte":"CC Banque Horizon","montant":665.0},{"date":"2027-03-05","libelle":"Emprunt Banque Horizon Maison Les Tilleuls 210 K€","compte":"CC Banque Horizon","montant":-1037.42},{"date":"2027-03-07","libelle":"Electricité maison","compte":"CC Banque Horizon","montant":-124.0},{"date":"2027-03-08","libelle":"Emprunt Action Logement Les Tilleuls 20 K€","compte":"CC Banque Horizon","montant":-129.6},{"date":"2027-03-09","libelle":"Internet fibre","compte":"CC Banque Horizon","montant":-24.99},{"date":"2027-03-10","libelle":"Téléphone mobile","compte":"CC Banque Horizon","montant":-9.99},{"date":"2027-03-12","libelle":"Salle de sport","compte":"CC Banque Horizon","montant":-39.9}],"echeances_en_retard":[{"date":"2026-12-03","libelle":"Loyer studio Lille","compte":"CC Banque Horizon","montant":665.0},{"date":"2026-12-05","libelle":"Emprunt Banque Horizon Maison Les Tilleuls 210 K€","compte":"CC Banque Horizon","montant":-1037.42},{"date":"2026-12-07","libelle":"Electricité maison","compte":"CC Banque Horizon","montant":-124.0},{"date":"2026-12-08","libelle":"Emprunt Action Logement Les Tilleuls 20 K€","compte":"CC Banque Horizon","montant":-129.6},{"date":"2026-12-09","libelle":"Internet fibre","compte":"CC Banque Horizon","montant":-24.99},{"date":"2026-12-10","libelle":"Téléphone mobile","compte":"CC Banque Horizon","montant":-9.99},{"date":"2026-12-12","libelle":"Salle de sport","compte":"CC Banque Horizon","montant":-39.9}],"portefeuilles":[{"nom":"PEA Banque Horizon","type":"PEA","valeur":18250.75,"cout":15309.97,"pv":2940.78,"dividendes":0.0,"titres":[{"nom":"Amundi MSCI World UCITS ETF","code":"","quantite":18.4,"pru":412.3,"cours":486.52,"valeur":8951.97,"pv":1365.65},{"nom":"Air Liquide","code":"","quantite":22.0,"pru":142.8,"cours":171.64,"valeur":3776.08,"pv":634.48},{"nom":"TotalEnergies","code":"","quantite":60.0,"pru":51.1,"cours":57.38,"valeur":3442.8,"pv":376.8},{"nom":"Schneider Electric","code":"","quantite":9.0,"pru":168.45,"cours":231.1,"valeur":2079.9,"pv":563.85}]},{"nom":"Compte Titre Ordinaire","type":"Compte-titres","valeur":5106.2,"cout":4589.5,"pv":516.7,"dividendes":0.0,"titres":[{"nom":"Sanofi","code":"","quantite":35.0,"pru":84.2,"cours":91.72,"valeur":3210.2,"pv":263.2},{"nom":"Orange","code":"","quantite":150.0,"pru":10.95,"cours":12.64,"valeur":1896.0,"pv":253.5}]},{"nom":"Assurance-vie Spirica","type":"Assurance-vie","valeur":22613.95,"cout":22378.65,"pv":235.3,"dividendes":0.0,"titres":[{"nom":"Fonds Euro Spirica","code":"","quantite":18400.0,"pru":1.0,"cours":1.0,"valeur":18400.0,"pv":0.0},{"nom":"Carmignac Patrimoine","code":"","quantite":6.5,"pru":612.1,"cours":648.3,"valeur":4213.95,"pv":235.3}]},{"nom":"Cryptomonnaie","type":"Crypto-actifs","valeur":7482.5,"cout":2348.48,"pv":5134.02,"dividendes":0.0,"titres":[{"nom":"Bitcoin","code":"","quantite":0.082,"pru":28640.0,"cours":91250.0,"valeur":7482.5,"pv":5134.02}]},{"nom":"PER Gan","type":"Autre","valeur":10834.4,"cout":10100.8,"pv":733.6,"dividendes":0.0,"titres":[{"nom":"Gan Euro Croissance","code":"","quantite":5800.0,"pru":1.0,"cours":1.0,"valeur":5800.0,"pv":0.0},{"nom":"Amundi Actions Monde PER","code":"","quantite":112.0,"pru":38.4,"cours":44.95,"valeur":5034.4,"pv":733.6}]}],"emprunts":[{"nom":"Emprunt Banque Horizon Maison Les Tilleuls 210 K€","banque":"","capital":210000.0,"taux":1.35,"restant":141173.3,"mensualite":998.92,"assurance":38.5,"fin":"2039-10-05"},{"nom":"Emprunt Banque Horizon Travaux 35 K€","banque":"","capital":35000.0,"taux":2.1,"restant":17248.31,"mensualite":323.62,"assurance":0.0,"fin":"2031-07-15"},{"nom":"Emprunt Action Logement Les Tilleuls 20 K€","banque":"","capital":20000.0,"taux":1.0,"restant":10928.46,"mensualite":119.7,"assurance":9.9,"fin":"2034-11-08"},{"nom":"Emprunt Crédit Foncier Studio Lille 95 K€","banque":"","capital":95000.0,"taux":1.6,"restant":68349.75,"mensualite":593.99,"assurance":19.8,"fin":"2037-04-20"}],"biens":[{"nom":"Maison Les Tilleuls","categorie":"Immobilier","etat":"En service","valeur":268400.0,"acquisition":268400.0},{"nom":"Studio Lille Vauban","categorie":"Immobilier","etat":"En service","valeur":118500.0,"acquisition":118500.0},{"nom":"Abri de jardin bois","categorie":"Agencements et Installations","etat":"En service","valeur":2190.0,"acquisition":2190.0},{"nom":"Cuisine équipée","categorie":"Agencements et Installations","etat":"En service","valeur":14800.0,"acquisition":14800.0},{"nom":"Pompe à chaleur air-eau","categorie":"Agencements et Installations","etat":"En service","valeur":11950.0,"acquisition":11950.0},{"nom":"Peugeot 3008","categorie":"Automobile","etat":"En service","valeur":31450.0,"acquisition":31450.0},{"nom":"Vélo électrique Moustache","categorie":"Sports et Loisirs","etat":"En service","valeur":3290.0,"acquisition":3290.0},{"nom":"TV OLED 55 pouces","categorie":"TV Hifi Electroménager","etat":"En service","valeur":1390.0,"acquisition":1390.0},{"nom":"MacBook Air 13","categorie":"Informatique et Jeux","etat":"En service","valeur":1299.0,"acquisition":1299.0},{"nom":"Canapé d'angle cuir","categorie":"Mobilier","etat":"En service","valeur":4890.0,"acquisition":4890.0},{"nom":"Ordinateur portable Dell","categorie":"Informatique et Jeux","etat":"Hors service","valeur":749.0,"acquisition":749.0}],"categories_liste":[{"nom":"Alimentation","type":"Dépense"},{"nom":"Assurance auto","type":"Dépense"},{"nom":"Assurance emprunt","type":"Dépense"},{"nom":"Assurance habitation","type":"Dépense"},{"nom":"Bricolage","type":"Dépense"},{"nom":"Cadeaux","type":"Dépense"},{"nom":"Carburant voiture","type":"Dépense"},{"nom":"Charges copropriété studio","type":"Dépense"},{"nom":"Chèques Déjeuner","type":"Dépense"},{"nom":"CSG déductible","type":"Dépense"},{"nom":"CSG non déductible","type":"Dépense"},{"nom":"Divers","type":"Dépense"},{"nom":"Dons","type":"Dépense"},{"nom":"Electricité","type":"Dépense"},{"nom":"Entretien voiture","type":"Dépense"},{"nom":"Frais bancaires","type":"Dépense"},{"nom":"Impôt sur le revenu","type":"Dépense"},{"nom":"Internet fibre","type":"Dépense"},{"nom":"Intérêts Emprunt Action Logement","type":"Dépense"},{"nom":"Intérêts Emprunt Maison Les Tilleuls","type":"Dépense"},{"nom":"Intérêts Emprunt Studio Lille","type":"Dépense"},{"nom":"Intérêts Emprunt Travaux","type":"Dépense"},{"nom":"Loisirs","type":"Dépense"},{"nom":"Mutuelle","type":"Dépense"},{"nom":"Médecin","type":"Dépense"},{"nom":"Pharmacie","type":"Dépense"},{"nom":"Prélèvement à la source","type":"Dépense"},{"nom":"Prévoyance","type":"Dépense"},{"nom":"Restaurant","type":"Dépense"},{"nom":"Retraite complémentaire","type":"Dépense"},{"nom":"Sécurité sociale","type":"Dépense"},{"nom":"Taxe foncière","type":"Dépense"},{"nom":"Téléphone mobile","type":"Dépense"},{"nom":"Vacances été","type":"Dépense"},{"nom":"Versement PER","type":"Dépense"},{"nom":"Vêtements","type":"Dépense"},{"nom":"Dividendes","type":"Recette"},{"nom":"Intérêts Exonérés","type":"Recette"},{"nom":"Intérêts Soumis IR","type":"Recette"},{"nom":"Revenus locatifs studio Lille","type":"Recette"},{"nom":"Salaire","type":"Recette"}],"tiers":[{"tiers":"Lidl","categorie":"Alimentation","montant":-77.65},{"tiers":"Auchan","categorie":"Alimentation","montant":-64.29},{"tiers":"Carrefour","categorie":"Alimentation","montant":-83.53},{"tiers":"Intermarché","categorie":"Alimentation","montant":-48.59},{"tiers":"Leclerc","categorie":"Carburant voiture","montant":-53.6},{"tiers":"Total Energies","categorie":"Carburant voiture","montant":-87.62},{"tiers":"Pharmacie Centrale","categorie":"Pharmacie","montant":-30.62},{"tiers":"EDF","categorie":"Electricité","montant":-124.0},{"tiers":"Fitness Park","categorie":"Loisirs","montant":-39.9},{"tiers":"Free Mobile","categorie":"Téléphone mobile","montant":-9.99},{"tiers":"Locataire Fabre","categorie":"Revenus locatifs studio Lille","montant":665.0},{"tiers":"Orange","categorie":"Internet fibre","montant":-24.99},{"tiers":"Brasserie du Port","categorie":"Restaurant","montant":-79.48},{"tiers":"Sushi Shop","categorie":"Restaurant","montant":-53.22},{"tiers":"Divers","categorie":"Divers","montant":-86.45},{"tiers":"Pizzeria Roma","categorie":"Restaurant","montant":-57.17},{"tiers":"Decathlon","categorie":"Vêtements","montant":-99.95},{"tiers":"Castorama","categorie":"Bricolage","montant":-153.56},{"tiers":"Dr Bernard","categorie":"Médecin","montant":-44.17},{"tiers":"Amazon","categorie":"Cadeaux","montant":-133.51},{"tiers":"Bowling","categorie":"Loisirs","montant":-67.25},{"tiers":"Leroy Merlin","categorie":"Bricolage","montant":-254.65},{"tiers":"Dr Lefèvre","categorie":"Médecin","montant":-28.02},{"tiers":"Kiabi","categorie":"Vêtements","montant":-131.97},{"tiers":"Zara","categorie":"Vêtements","montant":-81.97},{"tiers":"Cinéma Pathé","categorie":"Loisirs","montant":-102.17},{"tiers":"Parc Astérix","categorie":"Loisirs","montant":-66.72},{"tiers":"Banque Horizon","categorie":"Intérêts Soumis IR","montant":206.8},{"tiers":"Fnac","categorie":"Cadeaux","montant":-125.73},{"tiers":"Garage Duval","categorie":"Entretien voiture","montant":-438.57},{"tiers":"Camping Les Pins","categorie":"Vacances été","montant":-811.91},{"tiers":"DGFIP","categorie":"Taxe foncière","montant":-1850.0},{"tiers":"MAIF","categorie":"Assurance auto","montant":-735.0},{"tiers":"Syndic Foncia Lille","categorie":"Charges copropriété studio","montant":-259.0},{"tiers":"Booking","categorie":"Vacances été","montant":-1337.92},{"tiers":"Bourse Direct","categorie":"Dividendes","montant":421.3},{"tiers":"Gan Assurances","categorie":"Versement PER","montant":-2400.0},{"tiers":"Restos du Coeur","categorie":"Dons","montant":-300.0},{"tiers":"Action Logement","categorie":"","montant":0.0},{"tiers":"Cabinet Médical Saint-Louis","categorie":"","montant":0.0},{"tiers":"CC Aurore Caisse d'Épargne","categorie":"","montant":0.0},{"tiers":"CC Banque Horizon","categorie":"","montant":0.0},{"tiers":"Clinique du Parc","categorie":"","montant":0.0},{"tiers":"Crédit Foncier","categorie":"","montant":0.0},{"tiers":"LDDS Banque Horizon","categorie":"","montant":0.0},{"tiers":"Livret A Banque Horizon","categorie":"","montant":0.0},{"tiers":"Société Delmas Logistique","categorie":"","montant":0.0}],"mobile_importes":[]}</script>
+<script>
+"use strict";
+var CLE = "gv_mobile_fichier";
+var etat = {code: null, saisies: [], data: null, onglet: "accueil", compte: null, budget: "mois", filtre: "", nb: 80, menu: false, brut: null};
+var $app = document.getElementById("app"), $nav = document.getElementById("nav"), $sheet = document.getElementById("sheet"), $scroll = document.getElementById("scroll");
+var CLE_S = "gv_mobile_saisies", VERSION_APP = "v5.0 · 13/12/2026", CLE_SESSION = "gv_mobile_session";
+/* Le code reste en mémoire de session 5 minutes après la dernière action : un rechargement de la page ne redemande pas le code tout de suite. */
+function memoriserCode(c) { try { sessionStorage.setItem(CLE_SESSION, JSON.stringify({c: c, t: Date.now()})); } catch (e) {} }
+function codeMemorise() { try { var j = JSON.parse(sessionStorage.getItem(CLE_SESSION)); if (j && Date.now() - j.t < 300000) return j.c; sessionStorage.removeItem(CLE_SESSION); } catch (e) {} return null; }
+function oublierCode() { try { sessionStorage.removeItem(CLE_SESSION); } catch (e) {} }
+document.addEventListener("click", function () { var c = codeMemorise(); if (c) memoriserCode(c); }, true);
+async function mettreAJour() {
+  try { var regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(function (r) { return r.unregister(); })); } catch (e) {}
+  try { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) {}
+  location.replace(location.pathname + "?maj=" + Date.now());
+}
+
+/* ---------- outils ---------- */
+var fmt2 = new Intl.NumberFormat("fr-FR", {style: "currency", currency: "EUR"});
+var fmt0 = new Intl.NumberFormat("fr-FR", {style: "currency", currency: "EUR", maximumFractionDigits: 0});
+function eur(x, d) { return (d === 0 ? fmt0 : fmt2).format(x || 0).replace(/ /g, " ").replace(/ /g, " "); }
+function signe(x) { return x > 0.004 ? "pos" : x < -0.004 ? "neg" : "muted"; }
+function plus(x, d) { return (x > 0.004 ? "+" : "") + eur(x, d); }
+function court(x) { var a = Math.abs(x); return a >= 1e6 ? (x / 1e6).toFixed(1).replace(".", ",") + " M" : a >= 1e3 ? Math.round(x / 1e3) + " k" : String(Math.round(x)); }
+function h(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+function jmois(iso) { var d = iso.split("-"); return d[2] + "/" + d[1] + "/" + d[0]; }
+var MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function nomMois(ym, long) { var p = ym.split("-"); return long ? MOIS[+p[1] - 1] + " " + p[0] : MOIS[+p[1] - 1]; }
+function jourLong(iso) { var d = new Date(iso + "T12:00:00"); return d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}); }
+function stockage(op, v, cle) { cle = cle || CLE; try { if (op === "get") return localStorage.getItem(cle); if (op === "set") localStorage.setItem(cle, v); else localStorage.removeItem(cle); } catch (e) { return null; } }
+var ICONES = {
+  accueil: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', comptes: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  budget: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', echeances: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  placements: '<path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>'
+};
+var ONGLETS = [["accueil", "Patrimoine"], ["comptes", "Comptes"], ["budget", "Budget"], ["echeances", "À venir"], ["placements", "Placements"]];
+
+/* ---------- chiffrement (WebCrypto : PBKDF2-SHA256 + AES-GCM) ---------- */
+function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+async function dechiffrer(env, code) {
+  if (!window.crypto || !crypto.subtle) throw new Error("Le chiffrement n'est disponible que sur une adresse https.");
+  var enc = new TextEncoder();
+  var km = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
+  var key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(env.sel), iterations: env.iter, hash: "SHA-256"}, km, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  var pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(env.nonce), additionalData: enc.encode("GestiVisioMobile")}, key, b64(env.donnees));
+  return new TextDecoder().decode(pt);
+}
+function enb64(u8) { var s = ""; u8.forEach(function (c) { s += String.fromCharCode(c); }); return btoa(s); }
+async function chiffrer(texte, code) {
+  var enc = new TextEncoder(), sel = crypto.getRandomValues(new Uint8Array(16)), nonce = crypto.getRandomValues(new Uint8Array(12)), iter = 300000;
+  var km = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
+  var key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: sel, iterations: iter, hash: "SHA-256"}, km, {name: "AES-GCM", length: 256}, false, ["encrypt"]);
+  var ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv: nonce, additionalData: enc.encode("GestiVisioMobile")}, key, enc.encode(texte)));
+  return JSON.stringify({gv_mobile_chiffre: 1, kdf: "pbkdf2-sha256", iter: iter, sel: enb64(sel), nonce: enb64(nonce), donnees: enb64(ct)});
+}
+/* saisies en attente : stockées dans le téléphone, chiffrées avec le code de la session quand le fichier est protégé */
+async function chargerSaisies() {
+  etat.saisies = []; etat.alerteSaisies = ""; etat.retirees = 0;
+  var raw = stockage("get", null, CLE_S);
+  if (!raw) return;
+  try {
+    var j = JSON.parse(raw);
+    if (j && j.gv_mobile_chiffre === 1) { if (!etat.code) throw new Error("code"); j = JSON.parse(await dechiffrer(j, etat.code)); }
+    etat.saisies = Array.isArray(j) ? j : [];
+  } catch (e) { etat.alerteSaisies = "Des saisies en attente n'ont pas pu être lues (elles ont été chiffrées avec un autre code)."; return; }
+  var imp = etat.data.mobile_importes || [], n0 = etat.saisies.length;
+  etat.saisies = etat.saisies.filter(function (s) { return imp.indexOf(s.id) < 0; });
+  etat.retirees = n0 - etat.saisies.length;
+  if (etat.retirees) await sauverSaisies();
+}
+async function sauverSaisies() {
+  if (etat.demo) return;
+  var t = JSON.stringify(etat.saisies);
+  if (etat.code) t = await chiffrer(t, etat.code);
+  if (etat.alerteSaisies) { var ancien = stockage("get", null, CLE_S); if (ancien) stockage("set", ancien, CLE_S + "_ancien"); etat.alerteSaisies = ""; }
+  stockage("set", t, CLE_S);
+}
+/* ---------- synchronisation automatique (Firebase Realtime Database, REST) ----------
+   Le logiciel dépose l'export chiffré à une adresse dérivée de la clé de liaison ; le téléphone y lit, et dépose ses saisies à une 2e adresse.
+   Rien n'est lisible dans la base : tout est chiffré par la clé (AES-256-GCM), et les adresses ne se devinent pas. */
+var FIREBASE = "https://gestivisio-default-rtdb.europe-west1.firebasedatabase.app", CLE_L = "gv_mobile_liaison";
+function normCle(c) { return String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function cleValide(c) { return /^GV[A-HJ-NP-Z2-9]{16}$/.test(normCle(c)); }
+function liaison() { var c = stockage("get", null, CLE_L); return c && cleValide(c) ? normCle(c) : null; }
+async function idSync(cle, genre) {
+  var d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gv-" + genre + ":" + normCle(cle)));
+  return Array.from(new Uint8Array(d)).map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").slice(0, 32);
+}
+async function nuage(methode, genre, cle, corps) {
+  var opt = {method: methode, cache: "no-store"};
+  if (corps !== undefined) { opt.body = JSON.stringify(corps); opt.headers = {"Content-Type": "application/json"}; }
+  var r = await fetch(FIREBASE + "/sync/" + (await idSync(cle, genre)) + ".json", opt);
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "accès refusé par la base (règles Firebase)" : "erreur " + r.status);
+  return r.json();
+}
+function objetSaisies() {
+  return {format: "gestivisio-mobile-saisies", version: 1, dossier: etat.data ? etat.data.dossier : "", cree: new Date().toISOString(), operations: etat.saisies.map(function (s) {
+    return {id: s.id, compte: s.compte, compte_nom: s.compte_nom, date: s.date, montant: s.montant, tiers: s.tiers, categorie: s.categorie, note: s.note}; })};
+}
+function indicSync() {
+  var e = document.getElementById("sy"); if (!e) return;
+  e.textContent = etat.synchro ? " · ⟳ synchronisation…" : etat.synchroErr ? " · ⚠ hors synchro" : etat.heureSync ? " · ✓ synchronisé " + etat.heureSync : "";
+}
+async function synchroniser(force, afficherErreur) {
+  var cle = liaison();
+  if (!cle || etat.demo || etat.synchro) return false;
+  if (!force && etat.dernierSync && Date.now() - etat.dernierSync < 15000) return false;
+  etat.synchro = true; etat.synchroErr = ""; indicSync();
+  var ok = false;
+  try {
+    var env = await nuage("GET", "export", cle), change = false;
+    if (typeof env === "string" && env) {
+      var d = JSON.parse(await dechiffrer(JSON.parse(env), cle));
+      change = env !== etat.brut;
+      stockage("set", env); etat.brut = env; etat.data = d; etat.demo = false; etat.code = cle;
+      await chargerSaisies();
+      if (etat.retirees) change = true;
+    } else if (!etat.data) throw new Error("rien trouvé pour cette clé. Vérifiez la clé et, dans le logiciel, lancez « Synchroniser maintenant »");
+    await nuage("PUT", "saisies", cle, await chiffrer(JSON.stringify(objetSaisies()), cle));
+    var n = new Date(); etat.heureSync = ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2); etat.dernierSync = Date.now(); ok = true;
+    if (change && $sheet.hidden) dessiner();
+  } catch (e) {
+    var msg = e && e.message ? e.message : String(e);
+    if (e && e.name === "OperationError") msg = "clé incorrecte ou données illisibles";
+    else if (e instanceof TypeError) msg = "pas de connexion";
+    etat.synchroErr = msg; if (afficherErreur) etat.erreurAffichee = msg;
+  }
+  etat.synchro = false; indicSync();
+  return ok;
+}
+function ouvrirLiaison() {
+  var cle = liaison();
+  $sheet.innerHTML = '<div class="wrap"><button class="back" id="l-fermer" type="button">← Fermer</button><h1>Synchronisation</h1>' +
+    (cle ? '<p>Ce téléphone est relié au logiciel.' + (etat.heureSync ? " Dernière synchronisation à " + etat.heureSync + "." : "") + '</p><p class="note">Clé : ' + h(cle.slice(0, 2) + "-" + cle.slice(2, 6) + "-••••-••••-" + cle.slice(14)) + '</p><p class="err" id="l-err">' + h(etat.synchroErr ? "Dernier essai : " + etat.synchroErr : "") + '</p>' +
+      '<div class="acts" style="flex-direction:column"><button class="btn" id="l-now" type="button">Synchroniser maintenant</button><button class="btn ghost" id="l-off" type="button">Désactiver sur ce téléphone</button></div>'
+    : '<p>Saisissez la clé affichée par le logiciel : menu Fichier › « Synchronisation avec le mobile ». Elle ne se saisit qu\'une fois.</p>' +
+      '<form id="l-form"><input id="l-cle" class="q" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GV-XXXX-XXXX-XXXX-XXXX"><p class="err" id="l-err"></p>' +
+      '<div class="acts"><button class="btn" type="submit" id="l-ok">Activer</button></div></form>') + "</div>";
+  $sheet.hidden = false;
+  var g = function (i) { return document.getElementById(i); }, fermer = function () { $sheet.hidden = true; $sheet.innerHTML = ""; };
+  g("l-fermer").onclick = fermer;
+  if (cle) {
+    g("l-now").onclick = function () { g("l-err").textContent = "Synchronisation…"; synchroniser(true, true).then(function (ok) { if (ok) { fermer(); toast("Synchronisé"); dessiner(); } else g("l-err").textContent = "Impossible : " + etat.synchroErr; }); };
+    g("l-off").onclick = function () { stockage("del", null, CLE_L); etat.synchroErr = ""; etat.heureSync = ""; fermer(); toast("Synchronisation désactivée"); if (etat.data) dessiner(); else ecranAccueil(); };
+    return;
+  }
+  g("l-form").onsubmit = function (ev) {
+    ev.preventDefault();
+    var v = g("l-cle").value; if (!cleValide(v)) { g("l-err").textContent = "Clé non valide : elle commence par GV et compte 16 caractères ensuite."; return; }
+    if (!window.crypto || !crypto.subtle) { g("l-err").textContent = "La synchronisation n'est disponible que sur une adresse https."; return; }
+    g("l-err").textContent = "Connexion…"; g("l-ok").disabled = true;
+    stockage("set", normCle(v), CLE_L);
+    synchroniser(true, true).then(function (ok) {
+      if (ok) { fermer(); toast("Synchronisation activée"); etat.onglet = "accueil"; dessiner(); }
+      else { stockage("del", null, CLE_L); g("l-ok").disabled = false; g("l-err").textContent = "Impossible : " + etat.synchroErr + "."; }
+    });
+  };
+  setTimeout(function () { var c = g("l-cle"); if (c) c.focus(); }, 50);
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) synchroniser(false); });
+setInterval(function () { if (!document.hidden) synchroniser(false); }, 60000);
+function toast(msg) {
+  var t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg; document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 3500);
+}
+function lire(texte) {
+  var d = JSON.parse(texte);
+  if (d && d.gv_mobile_chiffre === 1) return {chiffre: true, env: d};
+  if (!d || d.format !== "gestivisio-mobile") throw new Error("Ce fichier n'est pas un export GestiVisio pour le mobile.");
+  return {chiffre: false, data: d};
+}
+
+/* ---------- graphiques ---------- */
+function courbe(ev) {
+  var W = 340, H = 170, mx = 16, gx = 52, my = 22, n = ev.length;
+  if (n < 2) return '<p class="vide">Une seule année : pas encore de courbe.</p>';
+  var vs = ev.map(function (e) { return e.net; }), lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+  if (hi === lo) { hi += 1; lo -= 1; }
+  var pad = (hi - lo) * .12; lo -= pad; hi += pad;
+  var X = function (i) { return gx + i * (W - gx - mx) / (n - 1); }, Y = function (v) { return my + (hi - v) * (H - 2 * my - 14) / (hi - lo); };
+  var pts = ev.map(function (e, i) { return X(i).toFixed(1) + "," + Y(e.net).toFixed(1); });
+  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Évolution du patrimoine net par année">';
+  [0, 1, 2].forEach(function (k) { var y = my + k * (H - 2 * my - 14) / 2; s += '<line class="ax" x1="' + gx + '" x2="' + (W - mx) + '" y1="' + y + '" y2="' + y + '"/><text x="0" y="' + (y + 4) + '">' + court(hi - k * (hi - lo) / 2) + " €</text>"; });
+  s += '<polygon class="ar" points="' + X(0) + "," + (H - 14) + " " + pts.join(" ") + " " + X(n - 1) + "," + (H - 14) + '"/><polyline class="ln" points="' + pts.join(" ") + '"/>';
+  ev.forEach(function (e, i) {
+    s += '<circle class="dt" cx="' + X(i).toFixed(1) + '" cy="' + Y(e.net).toFixed(1) + '" r="' + (i === n - 1 ? 5 : 3.5) + '"/>';
+    s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 1) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '">' + e.annee + "</text>";
+  });
+  return s + "</svg>";
+}
+function barres(m) {
+  var W = 340, H = 170, mx = 8, base = 138, haut = 118, n = m.length;
+  var mxv = Math.max.apply(null, m.map(function (x) { return Math.max(x.recettes, -x.depenses); }).concat([1]));
+  var pas = (W - 2 * mx) / n, bw = Math.min(11, pas / 2 - 1.5);
+  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Recettes et dépenses par mois"><line class="ax" x1="' + mx + '" x2="' + (W - mx) + '" y1="' + base + '" y2="' + base + '"/>';
+  m.forEach(function (x, i) {
+    var cx = mx + pas * i + pas / 2, hr = x.recettes / mxv * haut, hd = -x.depenses / mxv * haut;
+    s += '<rect class="bp" x="' + (cx - bw - .5).toFixed(1) + '" y="' + (base - hr).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hr.toFixed(1) + '" rx="2"/>';
+    s += '<rect class="bn" x="' + (cx + .5).toFixed(1) + '" y="' + (base - hd).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hd.toFixed(1) + '" rx="2"/>';
+    s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + nomMois(x.mois).replace(".", "") + "</text>";
+  });
+  s += '<text x="' + mx + '" y="12">' + court(mxv) + " €</text></svg>";
+  return s + '<div class="legend"><span><i style="background:var(--pos)"></i>Recettes</span><span><i style="background:var(--neg)"></i>Dépenses</span></div>';
+}
+
+/* ---------- écrans ---------- */
+function ecranAccueil(msg) {
+  var stocke = stockage("get");
+  $nav.hidden = true;
+  $app.innerHTML = '<main class="accueil"><h1>GestiVisio</h1><p>Consultez votre patrimoine, vos comptes et vos échéances sur le téléphone. Les données restent sur cet appareil.</p>' +
+    '<div class="acts"><label class="btn" for="fic" tabindex="0">Choisir le fichier exporté</label><input id="fic" type="file" accept=".json,application/json,text/plain,*/*" hidden>' +
+    '<button class="btn ghost" id="sync-btn">Activer la synchronisation</button><button class="btn ghost" id="demo-btn">Voir la démonstration</button></div>' + (msg ? '<p class="err">' + h(msg) + "</p>" : "") +
+    (stocke ? '<p><button class="btn ghost" id="rouvrir">Rouvrir mon dernier fichier</button></p>' : "") +
+    '<p class="note">Synchronisation automatique : dans GestiVisio, menu Fichier › « Synchronisation avec le mobile », puis saisissez la clé ici. Sinon : menu Fichier puis « Exporter pour le mobile », protégez le fichier par un code, et envoyez-le sur ce téléphone (mail, AirDrop, cloud). Rien n\'est transmis par cette application.</p><p class="note">Version ' + VERSION_APP + '</p></main>';
+  document.getElementById("fic").onchange = function (e) { var f = e.target.files[0]; if (f) f.text().then(ouvrirTexte).catch(function (x) { ecranAccueil(x.message); }); };
+  document.getElementById("demo-btn").onclick = function () { etat.data = JSON.parse(document.getElementById("demo").textContent); etat.demo = true; etat.code = null; etat.saisies = []; etat.alerteSaisies = ""; etat.onglet = "accueil"; dessiner(); };
+  document.getElementById("sync-btn").onclick = ouvrirLiaison;
+  var r = document.getElementById("rouvrir"); if (r) r.onclick = function () { ouvrirTexte(stocke, true); };
+}
+function ouvrirTexte(texte, dejaStocke) {
+  var r;
+  try { r = lire(texte); } catch (e) { return ecranAccueil(e.message); }
+  etat.brut = texte;
+  if (!dejaStocke) stockage("set", texte);
+  if (r.chiffre) {
+    var cl = liaison();
+    if (cl) return dechiffrer(r.env, cl).then(function (t) { etat.data = JSON.parse(t); etat.demo = false; etat.code = cl; etat.onglet = "accueil"; return chargerSaisies().then(dessiner); }).catch(function () { ecranCode(r.env); });
+    return ecranCode(r.env);
+  }
+  etat.data = r.data; etat.demo = false; etat.code = null; chargerSaisies().then(dessiner);
+}
+function ecranCode(env, msg) {
+  $nav.hidden = true;
+  $app.innerHTML = '<main class="accueil"><h1>Code d\'accès</h1><p>Ce fichier est protégé. Saisissez le code choisi lors de l\'export.</p>' +
+    '<form id="f"><input id="code" class="q" type="password" autocomplete="off" placeholder="Code" autofocus><p class="err" id="err">' + h(msg || "") + '</p>' +
+    '<div class="acts"><button class="btn" type="submit">Ouvrir</button><button type="button" class="btn ghost" id="autre">Autre fichier</button></div></form><p class="note">Version ' + VERSION_APP + '</p></main>';
+  document.getElementById("autre").onclick = function () { ecranAccueil(); };
+  document.getElementById("f").onsubmit = function (ev) {
+    ev.preventDefault();
+    var c = document.getElementById("code").value; if (!c) return;
+    document.getElementById("err").textContent = "Vérification…";
+    dechiffrer(env, c).then(function (t) { memoriserCode(c); etat.data = JSON.parse(t); etat.demo = false; etat.code = c; etat.onglet = "accueil"; return chargerSaisies().then(dessiner); })
+      .catch(function (e) { document.getElementById("err").textContent = e.message && e.message.indexOf("https") >= 0 ? e.message : "Code incorrect."; });
+  };
+}
+function entete() {
+  var d = etat.data;
+  return '<header><img class="logo" src="icon-192.png" alt="" onerror="this.remove()"><div class="t"><h1>' + h(d.dossier) + "</h1><small>" + (etat.demo ? "Démonstration · dossier fictif · " : "") + "Données au " + jmois(d.date_reference) + '<span id="sy"></span></small></div>' +
+    '<button class="ico plus" id="fab" aria-label="Nouvelle opération">+</button><button class="ico" id="mn" aria-label="Menu" aria-expanded="' + etat.menu + '">⋯</button>' +
+    (etat.menu ? '<div class="menu" role="menu"><button id="m-ch">Charger un autre fichier</button><button id="m-ver">Verrouiller</button><button id="m-sync">Synchronisation' + (liaison() ? " ✓" : "") + '</button><button id="m-maj">Mettre à jour l\'application</button><button id="m-eff">Effacer les données de ce téléphone</button><small class="muted" style="display:block;padding:8px 12px 4px">Version ' + VERSION_APP + '</small></div>' : "") + "</header>";
+}
+function lignes(a, f) { return a.length ? a.map(f).join("") : '<p class="vide">Rien à afficher.</p>'; }
+
+function vuePatrimoine() {
+  var d = etat.data, ev = d.evolution, der = ev[ev.length - 1], av = ev[ev.length - 2], s = d.synthese;
+  var delta = av ? der.net - av.net : 0;
+  var h1 = '<section class="hero"><div class="lab">Patrimoine net</div><div class="big num">' + eur(d.net, 0) + "</div>" +
+    (av ? '<div class="var ' + signe(delta) + '">' + plus(delta, 0) + ' <span class="muted">depuis fin ' + av.annee + "</span></div>" : "") + '<div class="rule"></div></section>';
+  var c = '<h2>Évolution au 31 décembre</h2><div class="card" style="padding:14px 12px 10px">' + courbe(ev) + "</div>";
+  var comp = '<h2>Composition</h2><div class="card">' +
+    [["Liquidités et épargne", s["Liquidités et épargne"]], ["Portefeuilles", s["Valorisation des portefeuilles"]], ["Biens", s["Valorisation des biens"]], ["Emprunts à rembourser", s["Reste à rembourser des emprunts"]]]
+      .map(function (x) { return '<div class="row"><div class="l">' + x[0] + '</div><div class="r num ' + (x[1] < 0 ? "neg" : "") + '">' + eur(x[1], 0) + "</div></div>"; }).join("") + "</div>";
+  var emp = d.emprunts.length ? "<h2>Emprunts</h2><div class=\"card\">" + d.emprunts.map(function (e) {
+    var pc = e.capital ? Math.max(0, Math.min(100, (1 - e.restant / e.capital) * 100)) : 0;
+    return '<div class="row" style="display:block"><div style="display:flex;gap:12px"><div class="l"><b>' + h(e.nom) + '</b><small>' + e.taux.toString().replace(".", ",") + " % · " + eur(e.mensualite) + "/mois" + (e.fin ? " · jusqu'en " + e.fin.slice(0, 4) : "") +
+      '</small></div><div class="r num">' + eur(e.restant, 0) + '</div></div><div class="bar" title="' + pc.toFixed(0) + ' % remboursé"><i style="width:' + pc.toFixed(1) + '%"></i></div></div>';
+  }).join("") + "</div>" : "";
+  var bi = d.biens.length ? "<h2>Biens</h2><div class=\"card\">" + lignes(d.biens, function (b) {
+    return '<div class="row"><div class="l"><b>' + h(b.nom) + "</b><small>" + h(b.categorie) + " · " + h(b.etat) + '</small></div><div class="r num">' + eur(b.valeur, 0) + "</div></div>";
+  }) + "</div>" : "";
+  return h1 + c + comp + emp + bi;
+}
+function attente(cid) { return etat.saisies.filter(function (s) { return s.compte === cid; }).reduce(function (a, s) { return a + s.montant; }, 0); }
+function ligneSaisie(s) {
+  var conf = etat.confirmeSup === s.id;
+  return '<div class="row"><div class="l"><b>' + h(s.tiers || s.categorie || "(sans libellé)") + '<span class="badge A">' + (s.envoye ? "envoyée" : "à envoyer") + "</span></b><small>" + jmois(s.date) + " · " + h(s.categorie || "non classé") + " · " + h(s.compte_nom) + "</small></div>" +
+    '<div class="r num ' + signe(s.montant) + '">' + eur(s.montant) + '<br><button class="sup' + (conf ? " c" : "") + '" data-sup="' + h(s.id) + '">' + (conf ? "Supprimer ?" : "✕") + "</button></div></div>";
+}
+function blocSaisies() {
+  var n = etat.saisies.length;
+  if (!n && !etat.alerteSaisies) return "";
+  var env = etat.saisies.filter(function (s) { return !s.envoye; }).length;
+  return (etat.alerteSaisies ? '<p class="err">' + h(etat.alerteSaisies) + "</p>" : "") + (n ? "<h2>Saisies sur le téléphone</h2><div class=\"card\">" + etat.saisies.slice().reverse().map(ligneSaisie).join("") + "</div>" +
+    '<button class="btn" id="envoyer" style="width:100%;margin-top:12px">Envoyer au logiciel (' + n + ")</button>" +
+    '<p class="note">' + (etat.demo ? "Démonstration : ces saisies ne sont pas conservées. " : "") + "Le fichier ne contient que ces saisies" + (etat.code ? ", protégé par votre code" : "") + ". Dans GestiVisio : Fichier › « Importer les saisies du mobile… ». Elles disparaissent d'ici quand vous rechargez un fichier exporté après l'import." + (env < n ? " Les saisies « envoyées » ne sont pas importées en double si vous renvoyez le fichier." : "") + "</p>" : "");
+}
+function bandeau() {
+  var n = etat.saisies.length;
+  return n ? '<button class="bandeau" data-go="comptes">' + n + " saisie" + (n > 1 ? "s" : "") + " à envoyer au logiciel ›</button>" : "";
+}
+function ligneOp(o, d) {
+  var cols = d.colonnes_operations, v = {}; cols.forEach(function (k, i) { v[k] = o[i]; });
+  var tiers = v.tiers || v.note || v.categorie || "(sans libellé)";
+  return '<div class="row"><div class="l"><b>' + h(tiers) + (v.etat ? '<span class="badge ' + v.etat + '">' + (v.etat === "R" ? "rapprochée" : "pointée") + "</span>" : "") + "</b><small>" + jmois(v.date) + " · " + h(v.categorie || "non classé") + "</small></div>" +
+    '<div class="r num ' + signe(v.montant) + '">' + eur(v.montant) + "</div></div>";
+}
+function vueComptes() {
+  var d = etat.data, nom = {}; d.comptes.forEach(function (c) { nom[c.id] = c.nom; });
+  if (etat.compte !== null) {
+    var cp = etat.compte === 0 ? null : d.comptes.filter(function (c) { return c.id === etat.compte; })[0];
+    var q = etat.filtre.trim().toLowerCase();
+    var ops = d.operations.filter(function (o) { return (etat.compte === 0 || o[1] === etat.compte) && (!q || (o[4] + " " + o[5] + " " + o[6] + " " + o[3].toFixed(2).replace(".", ",") + " " + o[3]).toLowerCase().indexOf(q) >= 0); }).slice().reverse();
+    var att = cp ? attente(cp.id) : 0;
+    var tete = cp ? '<div class="hero" style="padding-top:6px"><div class="lab">' + h(cp.type) + '</div><div class="big num" style="font-size:2.2rem">' + eur(cp.solde + att) + '</div>' + (att ? '<div class="var muted">dont saisies non importées : ' + plus(att) + '</div>' : '') + '<div class="var muted">Pointé ' + eur(cp.pointe) + " · rapproché " + eur(cp.rapproche) + "</div></div>"
+      : '<div class="hero" style="padding-top:6px"><div class="lab">Toutes les opérations</div></div>';
+    return '<button class="back" id="retour">← Comptes</button><h1 style="margin:0;font-size:1.2rem">' + (cp ? h(cp.nom) : "Recherche") + "</h1>" + tete +
+      '<input class="q" id="rech" type="search" placeholder="Rechercher (libellé, catégorie, montant)" value="' + h(etat.filtre) + '">' +
+      '<p class="muted" style="margin:6px 0 0;font-size:.82rem">' + ops.length + " opération" + (ops.length > 1 ? "s" : "") + " sur " + (d.operations.length ? "les 13 derniers mois" : "") + "</p>" +
+      '<div class="card" style="margin-top:10px">' + (!q ? etat.saisies.filter(function (s) { return etat.compte === 0 || s.compte === etat.compte; }).slice().reverse().map(ligneSaisie).join("") : "") + lignes(ops.slice(0, etat.nb), function (o) { return ligneOp(o, d); }) + "</div>" +
+      (ops.length > etat.nb ? '<button class="btn ghost more" id="plus">Afficher la suite</button>' : "");
+  }
+  var tot = d.comptes.reduce(function (a, c) { return a + c.solde; }, 0);
+  var gr = {};
+  d.comptes.forEach(function (c) { (gr[c.type] = gr[c.type] || []).push(c); });
+  return '<section class="hero"><div class="lab">Total des comptes</div><div class="big num">' + eur(tot + etat.saisies.reduce(function (a, s) { return a + s.montant; }, 0), 0) + '</div><div class="rule"></div></section>' + blocSaisies() +
+    '<button class="btn ghost" id="toutes" style="width:100%;margin-top:14px">Rechercher dans toutes les opérations</button>' +
+    Object.keys(gr).map(function (t) {
+      return "<h2>" + h(t) + '</h2><div class="card">' + gr[t].map(function (c) {
+        return '<button class="row" data-c="' + c.id + '"><div class="l"><b>' + h(c.nom) + "</b><small>" + (attente(c.id) ? "avec " + etat.saisies.filter(function (s) { return s.compte === c.id; }).length + " saisie(s) non importée(s) · " : "") + "Pointé " + eur(c.pointe, 0) + (c.clos ? " · clos" : "") + '</small></div><div class="r num ' + (c.solde + attente(c.id) < 0 ? "neg" : "") + '">' + eur(c.solde + attente(c.id)) + "</div></button>";
+      }).join("") + "</div>";
+    }).join("");
+}
+function vueBudget() {
+  var d = etat.data, m = d.mensuel, cat = d.categories, an = etat.budget === "annee", liste = an ? cat.annee : cat.mois;
+  var rec = m.reduce(function (a, x) { return a + x.recettes; }, 0), dep = m.reduce(function (a, x) { return a + x.depenses; }, 0);
+  var mx = Math.max.apply(null, liste.map(function (x) { return -x.montant; }).concat([1])), tot = liste.reduce(function (a, x) { return a + x.montant; }, 0);
+  return '<section class="hero"><div class="lab">12 derniers mois</div><div class="big num ' + signe(rec + dep) + '">' + plus(rec + dep, 0) + '</div><div class="var muted">Recettes ' + eur(rec, 0) + " · dépenses " + eur(-dep, 0) + '</div><div class="rule"></div></section>' +
+    '<h2>Mois par mois</h2><div class="card" style="padding:14px 12px 12px">' + barres(m) + "</div>" +
+    '<div class="seg" role="group" aria-label="Période des catégories"><button data-b="mois" aria-pressed="' + !an + '">' + h(nomMois(cat.mois_ref, true)) + '</button><button data-b="annee" aria-pressed="' + an + '">12 mois</button></div>' +
+    "<h2>Dépenses par catégorie</h2><div class=\"card\">" + lignes(liste, function (x) {
+      return '<div class="row" style="display:block"><div style="display:flex;gap:12px"><div class="l">' + h(x.categorie) + '</div><div class="r num">' + eur(-x.montant, 0) + ' <span class="muted">· ' + Math.round(x.montant / (tot || -1) * 100) + ' %</span></div></div><div class="bar neg"><i style="width:' + (-x.montant / mx * 100).toFixed(1) + '%"></i></div></div>';
+    }) + "</div>";
+}
+function vueEcheances() {
+  var d = etat.data, r = d.echeances_en_retard, e = d.echeances, ref = d.date_reference;
+  var t30 = new Date(ref + "T12:00:00"); t30.setDate(t30.getDate() + 30); var lim = t30.toISOString().slice(0, 10);
+  var s30 = e.filter(function (x) { return x.date <= lim; }).reduce(function (a, x) { return a + x.montant; }, 0);
+  var gr = {}; e.forEach(function (x) { (gr[x.date] = gr[x.date] || []).push(x); });
+  var l = function (x) { return '<div class="row"><div class="l"><b>' + h(x.libelle) + "</b><small>" + h(x.compte) + '</small></div><div class="r num ' + signe(x.montant) + '">' + eur(x.montant) + "</div></div>"; };
+  return '<section class="hero"><div class="lab">Dans les 30 prochains jours</div><div class="big num ' + signe(s30) + '">' + plus(s30, 0) + '</div><div class="var muted">Solde des échéances prévues</div><div class="rule"></div></section>' +
+    (r.length ? "<h2>En retard · à saisir dans le logiciel</h2><div class=\"card\">" + r.map(function (x) { return '<div class="row"><div class="l"><b>' + h(x.libelle) + "</b><small>Prévue le " + jmois(x.date) + " · " + h(x.compte) + '</small></div><div class="r num ' + signe(x.montant) + '">' + eur(x.montant) + "</div></div>"; }).join("") + "</div>" : "") +
+    Object.keys(gr).map(function (j) { return "<h2>" + h(jourLong(j)) + '</h2><div class="card">' + gr[j].map(l).join("") + "</div>"; }).join("") +
+    (e.length ? "" : '<p class="vide">Aucune échéance dans les 90 prochains jours.</p>');
+}
+function vuePlacements() {
+  var d = etat.data, p = d.portefeuilles, tot = p.reduce(function (a, x) { return a + x.valeur; }, 0), pv = p.reduce(function (a, x) { return a + x.pv; }, 0);
+  return '<section class="hero"><div class="lab">Valeur des portefeuilles</div><div class="big num">' + eur(tot, 0) + '</div><div class="var ' + signe(pv) + '">' + plus(pv, 0) + ' <span class="muted">de plus-value latente</span></div><div class="rule"></div></section>' +
+    lignes(p, function (x) {
+      return "<h2>" + h(x.type) + '</h2><details class="card" style="padding:0"><summary style="list-style:none;padding:14px 16px;cursor:pointer"><div style="display:flex;gap:12px;align-items:baseline"><div class="l" style="flex:1;min-width:0"><b>' + h(x.nom) + '</b><br><small class="muted">' +
+        x.titres.length + " ligne" + (x.titres.length > 1 ? "s" : "") + " · " + '<span class="' + signe(x.pv) + '">' + plus(x.pv, 0) + '</span></small></div><div class="num" style="font-weight:600">' + eur(x.valeur, 0) + '</div></div></summary><div style="padding:0 16px 4px;border-top:1px solid var(--line)">' +
+        lignes(x.titres, function (t) {
+          return '<div class="row"><div class="l"><b>' + h(t.nom) + "</b><small>" + String(t.quantite).replace(".", ",") + " × " + eur(t.cours) + " · PRU " + eur(t.pru) + '</small></div><div class="r num">' + eur(t.valeur, 0) + '<br><small class="' + signe(t.pv) + '">' + plus(t.pv, 0) + "</small></div></div>";
+        }) + "</div></details>";
+    });
+}
+var VUES = {accueil: vuePatrimoine, comptes: vueComptes, budget: vueBudget, echeances: vueEcheances, placements: vuePlacements};
+
+function dessiner() {
+  if (!etat.data) return ecranAccueil();
+  $nav.hidden = false;
+  $nav.innerHTML = ONGLETS.map(function (o) { return '<button data-o="' + o[0] + '"' + (etat.onglet === o[0] ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONES[o[0]] + "</svg>" + o[1] + "</button>"; }).join("");
+  $app.innerHTML = entete() + "<main>" + (etat.onglet !== "comptes" ? bandeau() : "") + (etat.retirees ? '<p class="note">' + etat.retirees + " saisie(s) importée(s) dans le logiciel retirée(s) de la liste.</p>" : "") + VUES[etat.onglet]() + "</main>"; etat.retirees = 0;
+  lier(); indicSync();
+}
+function lier() {
+  var q = function (s) { return $app.querySelector(s); };
+  q("#fab").onclick = ouvrirSaisie;
+  q("#mn").onclick = function () { etat.menu = !etat.menu; dessiner(); };
+  if (etat.menu) {
+    q("#m-ch").onclick = function () { etat.menu = false; etat.data = null; ecranAccueil(); };
+    q("#m-sync").onclick = function () { etat.menu = false; dessiner(); ouvrirLiaison(); };
+    q("#m-maj").onclick = mettreAJour;
+    q("#m-ver").onclick = function () { oublierCode(); etat.menu = false; etat.data = null; var s = stockage("get"); if (s) ouvrirTexte(s, true); else ecranAccueil(); };
+    q("#m-eff").onclick = function () { oublierCode(); etat.menu = false; stockage("del"); stockage("del", null, CLE_L); etat.data = null; etat.brut = null; ecranAccueil("Les données ont été effacées de ce téléphone."); };
+  }
+  $app.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { etat.compte = +b.dataset.c; etat.filtre = ""; etat.nb = 80; dessiner(); $scroll.scrollTo(0, 0); }; });
+  $app.querySelectorAll("[data-b]").forEach(function (b) { b.onclick = function () { etat.budget = b.dataset.b; dessiner(); }; });
+  var r = q("#retour"); if (r) r.onclick = function () { etat.compte = null; dessiner(); };
+  var t = q("#toutes"); if (t) t.onclick = function () { etat.compte = 0; etat.filtre = ""; etat.nb = 80; dessiner(); $scroll.scrollTo(0, 0); };
+  var p = q("#plus"); if (p) p.onclick = function () { etat.nb += 120; dessiner(); };
+  $app.querySelectorAll("[data-go]").forEach(function (b) { b.onclick = function () { etat.onglet = b.dataset.go; etat.compte = null; dessiner(); $scroll.scrollTo(0, 0); }; });
+  $app.querySelectorAll("[data-sup]").forEach(function (b) { b.onclick = function () {
+    var id = b.dataset.sup;
+    if (etat.confirmeSup !== id) { etat.confirmeSup = id; dessiner(); return; }
+    etat.confirmeSup = null; etat.saisies = etat.saisies.filter(function (s) { return s.id !== id; }); sauverSaisies().then(dessiner).then(function () { synchroniser(true); });
+  }; });
+  var ev = q("#envoyer"); if (ev) ev.onclick = envoyer;
+  var rc = q("#rech");
+  if (rc) rc.oninput = function () { etat.filtre = rc.value; etat.nb = 80; var pos = rc.selectionStart; dessiner(); var n = q("#rech"); n.focus(); n.setSelectionRange(pos, pos); };
+}
+function aujourdhui() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+/* sélecteur plein écran avec recherche : catégories et tiers du dossier */
+function choisir(titre, items, courant, libre, vide) {
+  return new Promise(function (resolve) {
+    var $p = document.getElementById("picker");
+    $p.innerHTML = '<div class="wrap"><button class="back" id="p-ann" type="button">← Retour</button><h1>' + h(titre) + '</h1><input class="q" id="p-q" type="search" autocomplete="off" placeholder="Rechercher…"><div class="card" id="p-l" style="margin-top:10px"></div></div>';
+    $p.hidden = false;
+    var q = document.getElementById("p-q"), l = document.getElementById("p-l");
+    function fin(v) { $p.hidden = true; $p.innerHTML = ""; resolve(v); }
+    function dessin() {
+      var t = q.value.trim().toLowerCase(), r = items.filter(function (i) { return !t || i.val.toLowerCase().indexOf(t) >= 0; }), out = "";
+      if (vide && !t) out += '<button class="row" type="button" data-v=""><div class="l"><b class="muted">' + h(vide) + "</b></div></button>";
+      out += r.slice(0, 300).map(function (i) { return '<button class="row" type="button" data-v="' + h(i.val) + '"><div class="l"><b>' + h(i.val) + (i.val === courant ? " ✓" : "") + "</b>" + (i.sub ? "<small>" + h(i.sub) + "</small>" : "") + "</div></button>"; }).join("");
+      if (libre && q.value.trim() && !items.some(function (i) { return i.val.toLowerCase() === t; })) out += '<button class="row" type="button" data-v="' + h(q.value.trim()) + '"><div class="l"><b>Utiliser « ' + h(q.value.trim()) + ' »</b><small>nouveau tiers</small></div></button>';
+      if (r.length > 300) out += '<p class="vide">' + (r.length - 300) + " autres : précisez la recherche.</p>";
+      if (!r.length && !libre) out += '<p class="vide">Aucun résultat.</p>';
+      l.innerHTML = out;
+      l.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = function () { fin(b.dataset.v); }; });
+    }
+    q.oninput = dessin; dessin();
+    document.getElementById("p-ann").onclick = function () { fin(null); };
+    setTimeout(function () { q.focus(); }, 50);
+  });
+}
+function ouvrirSaisie() {
+  var d = etat.data, comptes = d.comptes.filter(function (c) { return !c.clos; }), dern = "";
+  try { dern = localStorage.getItem("gv_dernier_compte") || ""; } catch (e) {}
+  var cats = d.categories_liste || [], tiers = d.tiers || [];
+  var st = {type: "Dépense", tiers: "", cat: "", catChoisie: false, typ: false};
+  $sheet.innerHTML = '<div class="wrap"><button class="back" id="s-ann" type="button">← Annuler</button><h1>Nouvelle opération</h1>' +
+    '<div class="seg" role="group" aria-label="Nature"><button type="button" data-t="Dépense" aria-pressed="true">Dépense</button><button type="button" data-t="Recette" aria-pressed="false">Recette</button></div>' +
+    '<label class="fld"><span>Montant (€)</span><input class="mt num" id="s-montant" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>' +
+    '<label class="fld"><span>Date</span><input id="s-date" type="date" value="' + aujourdhui() + '"></label>' +
+    '<label class="fld"><span>Compte</span><select id="s-compte">' + comptes.map(function (c) { return '<option value="' + c.id + '"' + (String(c.id) === dern ? " selected" : "") + ">" + h(c.nom) + "</option>"; }).join("") + "</select></label>" +
+    (cats.length ? "" : '<p class="err">Ce fichier ne contient pas la liste des catégories et des tiers : refaites « Exporter pour le mobile » depuis la dernière version de GestiVisio, puis rechargez le fichier.</p>') +
+    '<div class="fld"><span>Tiers (' + tiers.length + ' dans le dossier)</span><button type="button" class="pick" id="s-tiers"></button></div>' +
+    '<div class="fld"><span>Catégorie</span><button type="button" class="pick" id="s-cat"></button></div>' +
+    '<label class="fld"><span>Note</span><input id="s-note" autocomplete="off"></label>' +
+    '<p class="err" id="s-err" role="alert"></p><div class="acts"><button class="btn" id="s-ok" type="button">Enregistrer</button></div></div>';
+  $sheet.hidden = false;
+  var g = function (i) { return document.getElementById(i); };
+  function maj() {
+    g("s-tiers").innerHTML = st.tiers ? h(st.tiers) : '<span class="muted">Choisir ou saisir un tiers</span>';
+    g("s-cat").innerHTML = st.cat ? h(st.cat) : '<span class="muted">(non classé) — choisir</span>';
+  }
+  maj();
+  function catsType() { return cats.filter(function (k) { return k.type === st.type; }).map(function (k) { return {val: k.nom, sub: ""}; }); }
+  $sheet.querySelectorAll("[data-t]").forEach(function (b) { b.onclick = function () {
+    st.type = b.dataset.t; st.typ = true;
+    $sheet.querySelectorAll("[data-t]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    if (!catsType().some(function (k) { return k.val === st.cat; })) { st.cat = ""; st.catChoisie = false; }
+    maj();
+  }; });
+  g("s-tiers").onclick = function () {
+    choisir("Tiers", tiers.map(function (t) { return {val: t.tiers, sub: t.categorie}; }), st.tiers, true, "(aucun tiers)").then(function (v) {
+      if (v === null) return;
+      st.tiers = v;
+      var t = tiers.filter(function (x) { return x.tiers.toLowerCase() === v.toLowerCase(); })[0];
+      if (t) {
+        if (!st.typ && t.montant) { st.type = t.montant > 0 ? "Recette" : "Dépense"; $sheet.querySelectorAll("[data-t]").forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.t === st.type ? "true" : "false"); }); }
+        if (!st.catChoisie && t.categorie && catsType().some(function (k) { return k.val === t.categorie; })) st.cat = t.categorie;
+      }
+      maj();
+    });
+  };
+  g("s-cat").onclick = function () {
+    choisir("Catégorie (" + st.type.toLowerCase() + ")", catsType(), st.cat, false, "(non classé)").then(function (v) { if (v === null) return; st.cat = v; st.catChoisie = true; maj(); });
+  };
+  g("s-ann").onclick = function () { $sheet.hidden = true; $sheet.innerHTML = ""; };
+  g("s-ok").onclick = function () {
+    var err = function (m) { g("s-err").textContent = m; };
+    var m = parseFloat(g("s-montant").value.replace(/\s/g, "").replace(",", "."));
+    if (!isFinite(m) || m <= 0) return err("Saisissez un montant supérieur à 0.");
+    var date = g("s-date").value; if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err("Choisissez une date.");
+    var cid = +g("s-compte").value; var cp = comptes.filter(function (c) { return c.id === cid; })[0]; if (!cp) return err("Choisissez un compte.");
+    var id = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    etat.saisies.push({id: id, compte: cid, compte_nom: cp.nom, date: date, montant: Math.round((st.type === "Dépense" ? -m : m) * 100) / 100,
+      tiers: st.tiers, categorie: st.cat, note: g("s-note").value.trim(), cree: new Date().toISOString()});
+    try { localStorage.setItem("gv_dernier_compte", String(cid)); } catch (e) {}
+    g("s-ok").disabled = true;
+    sauverSaisies().then(function () { $sheet.hidden = true; $sheet.innerHTML = ""; toast("Saisie enregistrée"); dessiner(); synchroniser(true); });
+  };
+  setTimeout(function () { var m = g("s-montant"); if (m) m.focus(); }, 50);
+}
+/* Envoi des saisies : le fichier est d'abord préparé (chiffrement), PUIS un bouton « Partager » déclenche le menu du téléphone : les navigateurs exigent
+   que le partage parte directement d'un toucher, ce qui n'est plus le cas après un calcul asynchrone. */
+async function envoyer() {
+  var d = etat.data; if (!etat.saisies.length) return;
+  var obj = {format: "gestivisio-mobile-saisies", version: 1, dossier: d.dossier, cree: new Date().toISOString(), operations: etat.saisies.map(function (s) {
+    return {id: s.id, compte: s.compte, compte_nom: s.compte_nom, date: s.date, montant: s.montant, tiers: s.tiers, categorie: s.categorie, note: s.note}; })};
+  var txt = JSON.stringify(obj); if (etat.code) txt = await chiffrer(txt, etat.code);
+  var nom = "GestiVisio_saisies_" + aujourdhui().replace(/-/g, "") + "_" + new Date().toTimeString().slice(0, 5).replace(":", "") + ".json";
+  var file = new File([txt], nom, {type: "application/json"});
+  var variantes = [file, new File([txt], nom, {type: "text/plain"}), new File([txt], nom.replace(/\.json$/, ".txt"), {type: "text/plain"})].filter(function (f) { try { return !!(navigator.canShare && navigator.canShare({files: [f]})); } catch (e) { return false; } });
+  var peutPartager = variantes.length > 0;
+  $sheet.innerHTML = '<div class="wrap"><button class="back" id="f-fermer" type="button">← Fermer</button><h1>Fichier prêt</h1>' +
+    '<p class="muted" style="margin:4px 0 0;word-break:break-all">' + h(nom) + "</p>" +
+    '<p style="margin:14px 0 0">' + etat.saisies.length + " saisie" + (etat.saisies.length > 1 ? "s" : "") + (etat.code ? ", protégées par votre code." : ".") + "</p>" +
+    '<div class="acts" style="flex-direction:column">' + (peutPartager ? '<button class="btn" id="f-part" type="button">Partager le fichier</button>' : "") +
+    '<button class="btn' + (peutPartager ? " ghost" : "") + '" id="f-dl" type="button">Enregistrer sur le téléphone</button></div>' +
+    '<p class="err" id="f-err" role="alert"></p>' +
+    '<p class="note">' + (peutPartager ? '<b>Partager</b> ouvre le menu du téléphone : choisissez Mail (envoi à vous-même), Drive, OneDrive, AirDrop… puis récupérez le fichier sur l\'ordinateur.<br><br>' : "") +
+    '<b>Enregistrer</b> place le fichier dans le dossier Téléchargements : sur iPhone, application Fichiers › Téléchargements ; sur Android, application Fichiers › Téléchargements. Touchez-le longuement puis « Partager » pour l\'envoyer par mail ou sur un cloud.<br><br>' +
+    "Dans GestiVisio : Fichier › « Importer les saisies du mobile… ».</p></div>";
+  $sheet.hidden = false;
+  var g = function (i) { return document.getElementById(i); };
+  function fait(msg) {
+    etat.saisies.forEach(function (s) { s.envoye = true; });
+    sauverSaisies().then(function () { $sheet.hidden = true; $sheet.innerHTML = ""; toast(msg); dessiner(); });
+  }
+  g("f-fermer").onclick = function () { $sheet.hidden = true; $sheet.innerHTML = ""; };
+  g("f-dl").onclick = function () {
+    var u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    fait("Enregistré : " + nom + " (dossier Téléchargements)");
+  };
+  var pt = g("f-part");
+  if (pt) pt.onclick = function () {
+    var i = 0, derniere = null;
+    function essai() {
+      if (i >= variantes.length) { g("f-err").textContent = "Le partage n'est pas disponible sur ce téléphone" + (derniere ? " (" + derniere.name + ")" : "") + ". Utilisez « Enregistrer sur le téléphone », puis partagez le fichier depuis l'application Fichiers (appui long › Partager)."; return; }
+      navigator.share({files: [variantes[i++]], title: "Saisies GestiVisio"}).then(function () { fait("Fichier partagé"); })
+        .catch(function (e) { if (e && e.name === "AbortError") return; derniere = e; essai(); });
+    }
+    essai();
+  };
+}
+$nav.addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  etat.onglet = b.dataset.o; etat.compte = null; etat.menu = false; dessiner(); $scroll.scrollTo(0, 0);
+});
+
+/* ---------- démarrage ---------- */
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
+(function () {
+  var s = stockage("get");
+  if (s) { try { var r = lire(s); if (!r.chiffre) { etat.data = r.data; etat.code = null; chargerSaisies().then(dessiner); return; } etat.brut = s; var cl0 = liaison(); if (cl0) { dechiffrer(r.env, cl0).then(function (t) { etat.data = JSON.parse(t); etat.demo = false; etat.code = cl0; return chargerSaisies().then(dessiner); }).catch(function () { ecranCode(r.env); }).then(function () { synchroniser(true); }); return; } var cm = codeMemorise(); if (cm) { dechiffrer(r.env, cm).then(function (t) { etat.data = JSON.parse(t); etat.demo = false; etat.code = cm; return chargerSaisies().then(dessiner); }).catch(function () { oublierCode(); ecranCode(r.env); }); return; } return ecranCode(r.env); } catch (e) { stockage("del"); } }
+  if (liaison()) { $nav.hidden = true; $app.innerHTML = '<main class="accueil"><h1>GestiVisio</h1><p>Synchronisation…</p></main>'; synchroniser(true).then(function (ok) { if (!ok) ecranAccueil("Synchronisation impossible : " + etat.synchroErr); }); return; }
+  ecranAccueil();
+})();
+</script>
